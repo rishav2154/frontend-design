@@ -28,6 +28,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ArrowLeft, ArrowRight, Layers, Plus, Pencil, Trash2, Loader2, Upload, X, Package, Image as ImageIcon, Smartphone, Star } from 'lucide-react';
 import { apiFetch, apiUpload, endpoints } from '@/lib/api';
+import { normalizeCatalogImageUrl } from '@/lib/media';
 import { normalizeProductCategory } from '@/lib/productTaxonomy';
 import type { ComboItem } from '@/hooks/useProducts';
 import type {
@@ -135,10 +136,11 @@ const AdminProducts = () => {
 
   const getProductImage = (product: Product): string | null => {
     if (!product.images || !Array.isArray(product.images)) return null;
-    return product.images.find(
+    const image = product.images.find(
       (image): image is string =>
         typeof image === 'string' && image.trim().length > 0 && image !== 'null',
-    ) || null;
+    );
+    return image ? normalizeCatalogImageUrl(image) : null;
   };
 
   /* ================= FETCH PRODUCTS ================= */
@@ -228,7 +230,7 @@ const AdminProducts = () => {
         try {
           const res = await apiUpload<{ imageUrl?: string }>(endpoints.admin.productPhotoUpload, formData);
           if (typeof res.imageUrl === 'string' && res.imageUrl.trim()) {
-            uploadedUrls.push(res.imageUrl.trim());
+            uploadedUrls.push(normalizeCatalogImageUrl(res.imageUrl.trim()));
           } else {
             failedUploads += 1;
           }
@@ -1049,7 +1051,7 @@ const AdminProducts = () => {
                           >
                             <div className="relative aspect-square bg-muted">
                               <img
-                                src={image}
+                                src={normalizeCatalogImageUrl(image)}
                                 alt={`${name || 'Product'} image ${index + 1}`}
                                 className="h-full w-full object-cover"
                                 onError={(event) => {

@@ -5,6 +5,7 @@ import { Footer } from '@/components/layout/Footer';
 import { CartDrawer } from '@/components/cart/CartDrawer';
 import { CouponInput } from '@/components/cart/CouponInput';
 import { useCartStore } from '@/store/cartStore';
+import { normalizeCatalogImageUrl } from '@/lib/media';
 import { Trash2, Plus, Minus, ShoppingBag, ArrowRight } from 'lucide-react';
 
 import productTshirt from '@/assets/product-tshirt.webp';
@@ -28,7 +29,7 @@ const Cart = () => {
 
   const getItemImage = (item: typeof items[0]) => {
     if (item.image && item.image !== '/placeholder.svg') {
-      return item.image;
+      return normalizeCatalogImageUrl(item.image);
     }
     for (const [category, image] of Object.entries(categoryImages)) {
       if (item.name.toLowerCase().includes(category.replace('-', ' '))) {

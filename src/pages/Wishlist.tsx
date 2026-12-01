@@ -7,6 +7,7 @@ import { CartDrawer } from '@/components/cart/CartDrawer';
 import { useWishlistStore } from '@/store/wishlistStore';
 import { useCartStore } from '@/store/cartStore';
 import { Button } from '@/components/ui/button';
+import { normalizeCatalogImageUrl } from '@/lib/media';
 
 const Wishlist = () => {
   const { items, removeItem } = useWishlistStore();
@@ -106,7 +107,7 @@ const Wishlist = () => {
                     <Link to={`/product/${item.id}`}>
                       <div className="relative aspect-square overflow-hidden">
                         <img
-                          src={item.image}
+                          src={normalizeCatalogImageUrl(item.image)}
                           alt={item.name}
                           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                         />

@@ -22,6 +22,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { ExternalLink, Layers, Loader2, Package, Pencil, Plus, Settings2, Trash2 } from 'lucide-react';
 import { apiFetch, endpoints } from '@/lib/api';
+import { normalizeCatalogImageUrl } from '@/lib/media';
 import type {
   PhoneCoverCatalogProduct,
   PhoneCoverPageSettings,
@@ -553,7 +554,7 @@ const AdminPhoneCovers = () => {
                       <article key={product.id} className="overflow-hidden rounded-xl border bg-card">
                         <div className="flex gap-4 p-4">
                           <img
-                            src={product.preview_image_url || product.images[0] || '/placeholder.svg'}
+                            src={normalizeCatalogImageUrl(product.preview_image_url || product.images[0] || '/placeholder.svg')}
                             alt=""
                             className="h-20 w-20 shrink-0 rounded-lg object-cover"
                           />

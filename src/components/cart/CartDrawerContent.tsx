@@ -1,6 +1,7 @@
 import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useCartStore } from '@/store/cartStore';
+import { normalizeCatalogImageUrl } from '@/lib/media';
 import { CouponInput } from '@/components/cart/CouponInput';
 import {
   Sheet,
@@ -79,7 +80,7 @@ export default function CartDrawerContent() {
                   <div key={item.id} className="glass-card flex min-w-0 gap-3 p-3 sm:gap-4 sm:p-4">
                     <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-muted sm:h-20 sm:w-20">
                       <img
-                        src={item.image}
+                        src={normalizeCatalogImageUrl(item.image)}
                         alt={item.name}
                         className="h-full w-full object-cover"
                       />

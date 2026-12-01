@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch, endpoints } from "@/lib/api";
+import { normalizeCatalogImageUrl } from "@/lib/media";
 import {
   PRODUCT_CATEGORIES,
   getProductCategory,
@@ -166,8 +167,9 @@ const mapApiProduct = (value: unknown): Product | null => {
   const images = sanitizeStringList(value.images).slice(0, 5);
   if (images.length === 0 && imageUrl) images.push(imageUrl);
   if (images.length === 0) images.push(FALLBACK_IMAGE);
+  const normalizedImages = images.map(normalizeCatalogImageUrl);
   const rawVariants = value.image_variants;
-  const imageVariants = Object.fromEntries(images.flatMap((image) => {
+  const imageVariants = Object.fromEntries(images.flatMap((image, index) => {
     const variants = isRecord(rawVariants) && Object.prototype.hasOwnProperty.call(rawVariants, image)
       ? rawVariants[image]
       : undefined;
@@ -177,7 +179,7 @@ const mapApiProduct = (value: unknown): Product | null => {
       Number.isSafeInteger(variant.width) && variant.width > 0 &&
       typeof variant.url === 'string' && /^\/uploads\/[a-z\d_./-]+$/i.test(variant.url),
     );
-    return valid.length ? [[image, valid]] : [];
+    return valid.length ? [[normalizedImages[index], valid]] : [];
   }));
 
   const price = Math.max(0, toFiniteNumber(value.price) ?? 0);
@@ -215,7 +217,7 @@ const mapApiProduct = (value: unknown): Product | null => {
       ? { originalPrice: originalPriceValue }
       : {}),
     category: normalizeProductCategory(value.category),
-    images,
+    images: normalizedImages,
     ...(Object.keys(imageVariants).length ? { imageVariants } : {}),
     ...(rating !== undefined ? { rating } : {}),
     ...(reviewCount !== undefined ? { reviewCount } : {}),

@@ -33,6 +33,24 @@ const getConfiguredApiUrl = () => {
   }
 };
 
+const getCatalogUploadUrl = (image: URL, api: URL): string | null => {
+  if (!['http:', 'https:'].includes(image.protocol) || !image.pathname.startsWith('/uploads/')) return null;
+  if (image.hostname !== api.hostname && !isLoopbackHost(image.hostname)) return null;
+
+  return new URL(image.pathname + image.search + image.hash, api.origin).href;
+};
+
+export const normalizeCatalogImageUrl = (image: string): string => {
+  const api = getConfiguredApiUrl();
+  if (!api) return image;
+
+  try {
+    return getCatalogUploadUrl(new URL(image, api), api) ?? image;
+  } catch {
+    return image;
+  }
+};
+
 export const getProductFallbackImage = (category?: unknown) =>
   categoryFallbacks[normalizeProductCategory(category)] ?? GENERIC_FALLBACK_IMAGE;
 
@@ -56,10 +74,15 @@ export const resolveMediaUrl = (value: unknown): string | null => {
   try {
     const parsed = new URL(candidate, apiUrl ?? window.location.origin);
 
-    if (apiUrl && isLoopbackHost(parsed.hostname) &&
-        (!isLoopbackHost(apiUrl.hostname) || parsed.pathname.startsWith('/uploads/'))) {
-      parsed.protocol = apiUrl.protocol;
-      parsed.host = apiUrl.host;
+    if (apiUrl) {
+      const uploadUrl = getCatalogUploadUrl(parsed, apiUrl);
+      if (uploadUrl) return uploadUrl;
+
+      if (isLoopbackHost(parsed.hostname) && !isLoopbackHost(apiUrl.hostname)) {
+        parsed.protocol = apiUrl.protocol;
+        parsed.hostname = apiUrl.hostname;
+        parsed.port = apiUrl.port;
+      }
     }
 
     return parsed.href;
