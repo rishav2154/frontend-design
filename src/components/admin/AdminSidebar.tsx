@@ -72,9 +72,7 @@ export const AdminSidebar = () => {
     <Sidebar className="border-r border-border">
       <SidebarHeader className="p-4">
         <div className="flex items-center gap-2 px-2 py-2 md:mb-4">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary">
-            <span className="text-lg font-bold text-primary-foreground">G</span>
-          </div>
+          <span className="home-landing-logo" aria-hidden="true" />
           <div className="min-w-0">
             <h1 className="truncate text-lg font-bold">The Design Hive</h1>
             <p className="truncate text-xs text-muted-foreground">Admin Panel</p>
@@ -102,7 +100,7 @@ export const AdminSidebar = () => {
                       asChild
                       isActive={isActive}
                       className={cn(
-                        'h-11 gap-3 rounded-lg px-3 py-2.5 text-base transition-colors md:h-10',
+                        'h-11 gap-3 rounded-full px-3 py-2.5 text-base transition-colors',
                         isActive
                           ? 'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground'
                           : 'text-muted-foreground hover:bg-muted hover:text-foreground'

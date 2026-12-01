@@ -35,11 +35,9 @@ export const AdminLayout = ({ children }: AdminLayoutProps) => {
         <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-background/95 px-4 backdrop-blur md:hidden">
           <SidebarTrigger className="h-11 w-11" />
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary">
-              <span className="font-bold text-primary-foreground">G</span>
-            </div>
+            <span className="home-landing-logo" aria-hidden="true" />
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold leading-tight">The Design Hive</p>
+              <p className="font-editorial truncate text-sm leading-tight">The Design Hive</p>
               <p className="truncate text-xs leading-tight text-muted-foreground">Admin Panel</p>
             </div>
           </div>

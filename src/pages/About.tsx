@@ -179,7 +179,7 @@ const About = () => {
                   className="glass-card p-5 text-center transition-colors hover:border-accent/50 sm:p-6"
                 >
                   <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-accent-gradient mb-4">
-                    <value.icon className="w-7 h-7 text-accent-foreground" />
+                    <value.icon className="w-7 h-7" />
                   </div>
                   <h3 className="font-semibold text-lg mb-2">{value.title}</h3>
                   <p className="text-sm text-muted-foreground">{value.description}</p>

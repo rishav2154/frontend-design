@@ -11,10 +11,10 @@ import {
   RotateCcw,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Truck,
 } from 'lucide-react';
 import { shouldShowMobileBottomNav } from '@/lib/mobileNavigation';
+import { ThemeToggle } from '@/components/theme/ThemeToggle';
 
 const shopLinks = [
   { name: 'Shop All Products', path: '/shop' },
@@ -66,17 +66,17 @@ export const Footer = () => {
 
   return (
     <footer
-      className={`site-footer relative overflow-hidden ${isLanding ? 'home-footer' : ''} ${
+      className={`site-footer home-footer relative overflow-hidden ${
         hasMobileBottomNav
           ? 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0'
           : 'pb-[env(safe-area-inset-bottom)] md:pb-0'
       }`}
     >
       <div className="home-footer-panel">
-        <div className="home-shell px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+        <div className="home-hero-shell py-12 sm:py-16">
           {/* Trust and delivery benefits */}
           <div
-            className="site-footer-trust liquid-glass-raised"
+            className="site-footer-trust"
             role="list"
             aria-label="Why shop with The Design Hive"
           >
@@ -110,9 +110,7 @@ export const Footer = () => {
                   className="site-footer-brand inline-flex items-center gap-2.5 rounded-full"
                   aria-label="The Design Hive home"
                 >
-                  <span className="home-logo-mark" aria-hidden="true">
-                    <Sparkles className="h-4 w-4" strokeWidth={1.8} />
-                  </span>
+                  <span className="home-landing-logo" aria-hidden="true" />
                   <span className="font-editorial text-3xl tracking-[-0.035em] text-foreground">
                     The Design Hive
                   </span>
@@ -285,6 +283,12 @@ export const Footer = () => {
           {/* Copyright and closing brand line */}
           <div className="site-footer-bottom mt-11 flex flex-col gap-3 pt-6 text-xs text-foreground/60 sm:mt-14 sm:flex-row sm:items-center sm:justify-between sm:pt-8 sm:text-sm">
             <p>© {new Date().getFullYear()} The Design Hive. All rights reserved.</p>
+            {isLanding && (
+              <div className="home-theme-control hidden items-center gap-2 xl:flex">
+                <span>Appearance</span>
+                <ThemeToggle />
+              </div>
+            )}
             <p className="text-[10px] uppercase tracking-[0.17em] text-foreground/55">
               Designed Around Your Moments
             </p>

@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useCartStore } from '@/store/cartStore';
 import { useToast } from '@/hooks/use-toast';
 import { apiFetch, apiUpload, endpoints } from '@/lib/api';
-import productPhoneFallback from '@/assets/product-phone.jpg';
+import productPhoneFallback from '@/assets/product-phone.webp';
 import type {
   PhoneCoverBrand,
   PhoneCoverCatalogProduct,

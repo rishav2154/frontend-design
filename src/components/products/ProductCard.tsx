@@ -1,11 +1,13 @@
-import { forwardRef, type MouseEvent, type SyntheticEvent } from 'react';
+import { forwardRef, memo, useRef, useState, type MouseEvent } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Heart, ShoppingBag, Sparkles, WandSparkles } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useWishlistStore } from '@/store/wishlistStore';
 import { useCartStore } from '@/store/cartStore';
 import type { Product } from '@/hooks/useProducts';
+import { getProductImageSrcSet, resolveMediaUrl } from '@/lib/media';
 import { toast } from 'sonner';
+import './product-card.css';
 
 interface ProductCardProps {
   product: Product;
@@ -14,14 +16,23 @@ interface ProductCardProps {
 
 const FALLBACK_IMAGE = '/placeholder.svg';
 
-export const ProductCard = forwardRef<HTMLDivElement, ProductCardProps>(
+interface ImageAttempt {
+  images: Product['images'];
+  variants: Product['imageVariants'];
+  index: number;
+  originalOnly: boolean;
+}
+
+export const ProductCard = memo(forwardRef<HTMLDivElement, ProductCardProps>(
   ({ product, index = 0 }, ref) => {
     const location = useLocation();
     const reduceMotion = useReducedMotion();
-    const { isInWishlist, toggleItem } = useWishlistStore();
+    const inWishlist = useWishlistStore((state) => state.isInWishlist(product.id));
+    const toggleItem = useWishlistStore((state) => state.toggleItem);
     const addItem = useCartStore((state) => state.addItem);
     const openCart = useCartStore((state) => state.openCart);
-    const inWishlist = isInWishlist(product.id);
+    const imageRef = useRef<HTMLImageElement>(null);
+    const [failedAttempt, setFailedAttempt] = useState<ImageAttempt>();
     const isLanding = location.pathname === '/';
     const isPhoneCase =
       product.category === 'phone-cover' ||
@@ -45,21 +56,25 @@ export const ProductCard = forwardRef<HTMLDivElement, ProductCardProps>(
       : requiresPersonalization
         ? 'View & personalise'
         : 'Add to Cart';
-    const image =
-      Array.isArray(product.images) &&
-      typeof product.images[0] === 'string' &&
-      product.images[0].trim().length > 0
-        ? product.images[0]
-        : FALLBACK_IMAGE;
+    const attempt = failedAttempt?.images === product.images && failedAttempt.variants === product.imageVariants
+      ? failedAttempt
+      : undefined;
+    const imageIndex = attempt?.index ?? 0;
+    const source = product.images[imageIndex];
+    const image = source && source !== FALLBACK_IMAGE ? resolveMediaUrl(source) ?? FALLBACK_IMAGE : FALLBACK_IMAGE;
+    const srcSet = source && !attempt?.originalOnly ? getProductImageSrcSet(product, source) : undefined;
 
-    const handleImageError = (event: SyntheticEvent<HTMLImageElement>) => {
-      const failedImage = event.currentTarget;
-      failedImage.onerror = null;
-
-      if (failedImage.getAttribute('src') !== FALLBACK_IMAGE) {
-        failedImage.src = FALLBACK_IMAGE;
-      }
+    const handleImageError = () => {
+      if (!source) return;
+      setFailedAttempt({
+        images: product.images,
+        variants: product.imageVariants,
+        index: srcSet ? imageIndex : imageIndex + 1,
+        originalOnly: Boolean(srcSet),
+      });
     };
+
+    const getLoadedImage = () => imageRef.current?.naturalWidth ? imageRef.current.currentSrc || image : image;
 
     const handleAddToCart = (event: MouseEvent<HTMLButtonElement>) => {
       event.stopPropagation();
@@ -88,7 +103,7 @@ export const ProductCard = forwardRef<HTMLDivElement, ProductCardProps>(
         name: product.name,
         price,
         quantity: 1,
-        image,
+        image: getLoadedImage(),
       });
 
       toast.success('Added to cart');
@@ -102,12 +117,14 @@ export const ProductCard = forwardRef<HTMLDivElement, ProductCardProps>(
         id: product.id,
         name: product.name,
         price: product.price,
-        image,
+        image: getLoadedImage(),
         category: product.category,
       });
 
       toast.success(inWishlist ? 'Removed from wishlist' : 'Added to wishlist');
     };
+
+    const actionClass = 'product-card-action flex min-h-11 items-center justify-center gap-2 rounded-full px-3 py-2.5 text-center text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:text-sm';
 
     return (
       <motion.div
@@ -119,109 +136,53 @@ export const ProductCard = forwardRef<HTMLDivElement, ProductCardProps>(
       >
         <motion.article
           whileHover={reduceMotion ? undefined : { y: -6 }}
-          className={`group overflow-hidden ${
-            isLanding
-              ? 'home-product-card rounded-[1.5rem] transition-[border-color,box-shadow] duration-300'
-              : 'glass-card-hover rounded-2xl'
-          }`}
+          className="product-card group overflow-hidden"
         >
-          <div className="relative aspect-square overflow-hidden">
-            <Link
-              to={productHref}
-              className="block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
-              aria-label={`View ${product.name}`}
-            >
-              <motion.img
-                src={image}
-                alt={product.name}
-                onError={handleImageError}
-                className="h-full w-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-105"
-                loading="lazy"
-              />
-              <span
-                className={`pointer-events-none absolute inset-0 bg-gradient-to-t transition-opacity duration-300 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 ${
-                  isLanding
-                    ? 'from-foreground/45 via-transparent to-transparent'
-                    : 'from-background/80 via-transparent to-transparent'
-                }`}
-                aria-hidden="true"
-              />
-            </Link>
+          <Link
+            to={productHref}
+            className="product-card-media focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+            aria-label={`View ${product.name}`}
+          >
+            <img
+              key={imageIndex}
+              ref={imageRef}
+              src={image}
+              srcSet={srcSet}
+              sizes={`${isLanding ? '' : '(max-width: 359px) 94vw, '}(min-width: 1280px) 260px, (min-width: 1024px) 29vw, 46vw`}
+              alt={product.name}
+              onError={handleImageError}
+              loading="lazy"
+              decoding="async"
+            />
+          </Link>
 
-            <div className="pointer-events-none absolute left-3 top-3 z-10 flex flex-col gap-2 sm:left-4 sm:top-4">
-              {product.isCustomizable && (
-                <span
-                  className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold sm:px-3 sm:text-xs ${
-                    isLanding
-                      ? 'bg-secondary text-secondary-foreground'
-                      : 'bg-accent text-accent-foreground'
-                  }`}
-                >
-                  <Sparkles className="h-3 w-3" aria-hidden="true" />
-                  Customizable
-                </span>
-              )}
-              {hasSale && (
-                <span className="w-fit rounded-full bg-destructive px-2.5 py-1 text-[10px] font-medium text-destructive-foreground sm:px-3 sm:text-xs">
-                  Sale
-                </span>
-              )}
-            </div>
-
-            <motion.button
-              type="button"
-              whileHover={{ scale: 1.1 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={handleToggleWishlist}
-              className={`absolute right-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full shadow-sm transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 sm:right-4 sm:top-4 ${
-                  isLanding
-                    ? inWishlist
-                      ? 'border border-accent/40 bg-accent text-accent-foreground shadow-[0_10px_30px_rgb(var(--home-accent-rgb)/0.2)]'
-                      : 'border border-white/[0.16] bg-black/35 text-white backdrop-blur-xl hover:border-accent/40 hover:bg-accent hover:text-accent-foreground'
-                    : inWishlist
-                    ? 'bg-accent text-accent-foreground'
-                    : 'bg-background/70 text-foreground backdrop-blur-sm hover:bg-accent hover:text-accent-foreground'
-              }`}
-              aria-label={`${inWishlist ? 'Remove' : 'Add'} ${product.name} ${inWishlist ? 'from' : 'to'} wishlist`}
-              aria-pressed={inWishlist}
-            >
-              <Heart className={`h-5 w-5 ${inWishlist ? 'fill-current' : ''}`} aria-hidden="true" />
-            </motion.button>
-
-            {requiresPersonalization ? (
-              <Link
-                to={productHref}
-                className={`absolute bottom-3 left-3 right-3 z-20 flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-center text-xs font-semibold shadow-lg backdrop-blur-sm transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 sm:bottom-4 sm:left-4 sm:right-4 sm:translate-y-2 sm:text-sm sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100 sm:group-focus-within:translate-y-0 sm:group-focus-within:opacity-100 ${
-                  isLanding
-                    ? 'border border-white/[0.16] bg-black/55 text-white shadow-[0_12px_36px_rgba(0,0,0,0.32)] hover:border-accent/50 hover:bg-accent hover:text-accent-foreground'
-                    : 'bg-background/90 text-foreground hover:bg-accent hover:text-accent-foreground'
-                }`}
-                aria-label={`${actionLabel} for ${product.name}`}
-              >
-                <WandSparkles className="h-4 w-4" aria-hidden="true" />
-                {actionLabel}
-              </Link>
-            ) : (
-              <motion.button
-                type="button"
-                whileHover={isOutOfStock ? undefined : { scale: 1.02 }}
-                whileTap={isOutOfStock ? undefined : { scale: 0.98 }}
-                onClick={handleAddToCart}
-                disabled={isOutOfStock}
-                className={`absolute bottom-3 left-3 right-3 z-20 flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold shadow-lg backdrop-blur-sm transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-80 sm:bottom-4 sm:left-4 sm:right-4 sm:translate-y-2 sm:text-sm sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100 sm:group-focus-within:translate-y-0 sm:group-focus-within:opacity-100 ${
-                  isLanding
-                    ? 'border border-white/[0.16] bg-black/55 text-white shadow-[0_12px_36px_rgba(0,0,0,0.32)] hover:border-accent/50 hover:bg-accent hover:text-accent-foreground'
-                    : 'bg-background/90 text-foreground hover:bg-accent hover:text-accent-foreground'
-                }`}
-                aria-label={isOutOfStock ? `${product.name} is out of stock` : `Add ${product.name} to cart`}
-              >
-                <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                {isOutOfStock ? 'Out of stock' : actionLabel}
-              </motion.button>
+          <div className="product-card-badges pointer-events-none flex flex-col gap-1.5">
+            {product.isCustomizable && (
+              <span className="product-card-badge flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold sm:px-3 sm:text-xs">
+                <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+                Customizable
+              </span>
+            )}
+            {hasSale && (
+              <span className="w-fit rounded-full bg-destructive px-2.5 py-1 text-[10px] font-semibold text-destructive-foreground sm:px-3 sm:text-xs">
+                Sale
+              </span>
             )}
           </div>
 
-          <div className="p-3 sm:p-5">
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.1 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={handleToggleWishlist}
+            className="product-card-wishlist flex items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            aria-label={`${inWishlist ? 'Remove' : 'Add'} ${product.name} ${inWishlist ? 'from' : 'to'} wishlist`}
+            aria-pressed={inWishlist}
+          >
+            <Heart className={`h-5 w-5 ${inWishlist ? 'fill-current' : ''}`} aria-hidden="true" />
+          </motion.button>
+
+          <div className="product-card-details p-3 sm:p-5">
             <Link
               to={productHref}
               className="block rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
@@ -262,10 +223,27 @@ export const ProductCard = forwardRef<HTMLDivElement, ProductCardProps>(
               )}
             </div>
           </div>
+          {requiresPersonalization ? (
+            <Link to={productHref} className={actionClass} aria-label={`${actionLabel} for ${product.name}`}>
+              <WandSparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {actionLabel}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              disabled={isOutOfStock}
+              className={`${actionClass} disabled:cursor-not-allowed disabled:opacity-80`}
+              aria-label={isOutOfStock ? `${product.name} is out of stock` : `Add ${product.name} to cart`}
+            >
+              <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {isOutOfStock ? 'Out of stock' : actionLabel}
+            </button>
+          )}
         </motion.article>
       </motion.div>
     );
   },
-);
+));
 
 ProductCard.displayName = 'ProductCard';

@@ -17,7 +17,6 @@ export const MobileBottomNav = () => {
   const location = useLocation();
   const totalItems = useCartStore((state) => state.getTotalItems());
   const wishlistItems = useWishlistStore((state) => state.items);
-  const isLanding = location.pathname === '/';
 
   if (!shouldShowMobileBottomNav(location.pathname)) return null;
 
@@ -25,10 +24,10 @@ export const MobileBottomNav = () => {
     <motion.div
       initial={{ y: 100, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
-      className={`fixed inset-x-0 bottom-0 z-40 md:hidden ${isLanding ? 'home-editorial-surface home-mobile-nav-wrap' : ''}`}
+      className="home-mobile-nav-wrap fixed inset-x-0 bottom-0 z-40 md:hidden"
     >
       <nav
-        className={`${isLanding ? 'home-mobile-nav-surface' : 'border-t border-border/50 bg-background/95 shadow-2xl backdrop-blur-xl'} mx-auto max-w-xl`}
+        className="home-mobile-nav-surface mx-auto max-w-xl"
         aria-label="Mobile navigation"
       >
         <div className="grid h-16 grid-cols-5 items-end px-1">
@@ -54,15 +53,11 @@ export const MobileBottomNav = () => {
                 >
                   <motion.span
                     whileTap={{ scale: 0.94 }}
-                    className={`grid h-14 w-14 -translate-y-2 place-items-center rounded-full border-[5px] shadow-lg transition-transform group-hover:-translate-y-2.5 ${
-                      isLanding
-                        ? 'home-studio-action'
-                        : 'border-background bg-accent-gradient text-accent-foreground shadow-accent/25'
-                    } ${isActive ? 'ring-2 ring-accent ring-offset-2 ring-offset-background' : ''}`}
+                    className={`home-studio-action grid h-14 w-14 -translate-y-2 place-items-center rounded-full border-[5px] shadow-lg transition-transform group-hover:-translate-y-2.5 ${isActive ? 'ring-2 ring-accent ring-offset-2 ring-offset-background' : ''}`}
                   >
                     <item.icon className="h-5 w-5" strokeWidth={2.4} aria-hidden="true" />
                   </motion.span>
-                  <span className={`absolute bottom-1 text-[10px] font-bold leading-none ${isLanding ? 'text-foreground' : isActive ? 'text-accent' : 'text-foreground'}`}>
+                  <span className="absolute bottom-1 text-[10px] font-bold leading-none text-foreground">
                     {item.label}
                   </span>
                 </Link>
@@ -74,13 +69,7 @@ export const MobileBottomNav = () => {
                 key={item.label}
                 to={item.path}
                 className={`group relative flex h-full min-w-0 flex-col items-center justify-center gap-1 pb-1 transition-colors ${
-                  isLanding
-                    ? isActive
-                      ? 'text-accent'
-                      : 'text-foreground/55 hover:text-foreground'
-                    : isActive
-                      ? 'text-accent'
-                      : 'text-muted-foreground hover:text-foreground'
+                  isActive ? 'text-accent' : 'text-muted-foreground hover:text-foreground'
                 }`}
                 aria-current={isActive ? 'page' : undefined}
                 aria-label={`${item.label}${hasBadge ? `, ${count} item${count === 1 ? '' : 's'}` : ''}`}
@@ -88,9 +77,7 @@ export const MobileBottomNav = () => {
                 {isActive && (
                   <motion.span
                     layoutId="activeMobileNavIndicator"
-                    className={`absolute left-1/2 top-1 h-1 w-8 -translate-x-1/2 rounded-full ${
-                      isLanding ? 'bg-gradient-to-r from-transparent via-accent to-transparent' : 'bg-gradient-to-r from-accent via-accent/80 to-transparent'
-                    }`}
+                    className="absolute left-1/2 top-1 h-1 w-8 -translate-x-1/2 rounded-full bg-gradient-to-r from-transparent via-accent to-transparent"
                     aria-hidden="true"
                   />
                 )}

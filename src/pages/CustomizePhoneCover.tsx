@@ -16,8 +16,12 @@ import { CartDrawer } from '@/components/cart/CartDrawer';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { usePhoneCoverCatalog } from '@/hooks/usePhoneCoverCatalog';
-import type { PhoneCoverCatalogProduct } from '@/lib/phoneCoverCatalog';
-import productPhoneFallback from '@/assets/product-phone.jpg';
+import {
+  getMatchingPhoneModels,
+  phoneCoverSupportsAnyModel,
+  type PhoneCoverCatalogProduct,
+} from '@/lib/phoneCoverCatalog';
+import productPhoneFallback from '@/assets/product-phone.webp';
 
 const CustomizePhoneCover = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -56,6 +60,13 @@ const CustomizePhoneCover = () => {
     [catalog, selectedBrandId],
   );
 
+  const matchingSearchModelIds = useMemo(
+    () => new Set(
+      getMatchingPhoneModels(catalog, search).map((model) => model.id),
+    ),
+    [catalog, search],
+  );
+
   const filteredProducts = useMemo(() => {
     const normalizedSearch = search.trim().toLocaleLowerCase();
     return (catalog?.products || []).filter((product) => {
@@ -69,14 +80,17 @@ const CustomizePhoneCover = () => {
         supportsEverything ||
         product.supported_model_ids.includes(selectedModelId);
       const matchesType = !selectedTypeId || product.cover_type_id === selectedTypeId;
-      const matchesSearch =
-        !normalizedSearch ||
+      const matchesProductText =
         product.name.toLocaleLowerCase().includes(normalizedSearch) ||
         product.description.toLocaleLowerCase().includes(normalizedSearch) ||
         product.tags.some((tag) => tag.toLocaleLowerCase().includes(normalizedSearch));
+      const matchesSearch =
+        !normalizedSearch ||
+        matchesProductText ||
+        phoneCoverSupportsAnyModel(product, matchingSearchModelIds);
       return matchesBrand && matchesModel && matchesType && matchesSearch;
     });
-  }, [brandModelIds, catalog, search, selectedBrandId, selectedModelId, selectedTypeId]);
+  }, [brandModelIds, catalog, matchingSearchModelIds, search, selectedBrandId, selectedModelId, selectedTypeId]);
 
   const selectedProduct =
     filteredProducts.find((product) => product.id === selectedProductId) || null;
@@ -186,7 +200,7 @@ const CustomizePhoneCover = () => {
                     <Input
                       value={search}
                       onChange={(event) => updateParams({ search: event.target.value || null })}
-                      placeholder="Search cover styles"
+                      placeholder="Search cover styles or phone models"
                       className="h-11 pl-9"
                     />
                   </label>

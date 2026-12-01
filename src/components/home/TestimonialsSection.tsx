@@ -39,33 +39,28 @@ const questions = [
 export const TestimonialsSection = () => {
   return (
     <section className="home-section home-help" aria-labelledby="help-heading">
-      <div className="home-shell px-4 sm:px-6 lg:px-8">
-        <div className="home-help-panel liquid-glass-raised grid gap-10 lg:grid-cols-[0.72fr_1.28fr] lg:gap-16">
+      <div className="home-hero-shell">
+        <div className="home-faq-layout">
           <div>
-            <span className="home-icon-orb">
-              <MessageCircle className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <p className="home-eyebrow mt-6">Human help, when you want it</p>
-            <h2 id="help-heading" className="font-editorial home-section-heading mt-3 text-4xl leading-[0.98] tracking-[-0.04em] sm:text-6xl">
-              Questions are welcome.
+            <h2 id="help-heading" className="home-section-heading">
+              Questions before you order?
             </h2>
-            <p className="mt-5 max-w-md text-sm leading-7 text-foreground/[0.64] sm:text-base">
+            <p className="home-section-intro">
               Unsure about your phone model, product options, photo, or what makes the right gift? Message The Design Hive and get help from a real person.
             </p>
-            <a href={whatsappHref} target="_blank" rel="noreferrer" className="home-button home-button-primary mt-7">
+            <a href={whatsappHref} target="_blank" rel="noreferrer" className="home-section-button mt-6">
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
               Ask on WhatsApp
             </a>
-            <p className="mt-3 text-[11px] leading-5 text-muted-foreground">Opens WhatsApp with a ready-to-send help message.</p>
           </div>
 
-          <Accordion type="single" collapsible className="border-t border-foreground/[0.12]">
+          <Accordion type="single" collapsible className="home-faq-list">
             {questions.map((item, index) => (
-              <AccordionItem key={item.question} value={`question-${index}`} className="border-foreground/[0.12]">
-                <AccordionTrigger className="py-5 text-left text-sm font-semibold leading-6 hover:no-underline sm:py-6 sm:text-base">
-                  <span className="pr-5">{item.question}</span>
+              <AccordionItem key={item.question} value={`question-${index}`} className="home-faq-item home-surface">
+                <AccordionTrigger className="home-faq-question hover:no-underline">
+                  <span>{item.question}</span>
                 </AccordionTrigger>
-                <AccordionContent className="max-w-2xl pb-6 pr-8 text-xs leading-6 text-foreground/[0.62] sm:text-sm sm:leading-7">
+                <AccordionContent className="home-faq-answer">
                   {item.answer}
                 </AccordionContent>
               </AccordionItem>

@@ -29,6 +29,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ArrowLeft, ArrowRight, Layers, Plus, Pencil, Trash2, Loader2, Upload, X, Package, Image as ImageIcon, Smartphone, Star } from 'lucide-react';
 import { apiFetch, apiUpload, endpoints } from '@/lib/api';
 import { normalizeProductCategory } from '@/lib/productTaxonomy';
+import type { ComboItem } from '@/hooks/useProducts';
 import type {
   PhoneCoverBrand,
   PhoneCoverCatalogProduct,
@@ -47,6 +48,7 @@ interface Product {
   stock: number;
   tags: string[];
   images: (string | null)[];
+  combo_items?: ComboItem[] | null;
   customization_options: {
     canAddText?: boolean;
     canAddImage?: boolean;
@@ -86,6 +88,7 @@ const AdminProducts = () => {
   const [canAddText, setCanAddText] = useState(false);
   const [canAddImage, setCanAddImage] = useState(false);
   const [tags, setTags] = useState('');
+  const [comboItems, setComboItems] = useState<ComboItem[]>([]);
 
   // Phone-case catalog configuration
   const [phoneBrands, setPhoneBrands] = useState<PhoneCoverBrand[]>([]);
@@ -108,7 +111,27 @@ const AdminProducts = () => {
   const [newCoverTypePrice, setNewCoverTypePrice] = useState('');
   const [quickCreating, setQuickCreating] = useState<'brand' | 'model' | 'type' | null>(null);
 
-  const isPhoneCase = normalizeProductCategory(category) === 'phone-cover';
+  const normalizedCategory = normalizeProductCategory(category);
+  const isPhoneCase = normalizedCategory === 'phone-cover';
+  const isCombo = normalizedCategory === 'combos';
+  const productType = isCombo ? 'Combo' : isPhoneCase ? 'Phone Case' : 'Product';
+  const isLegacyCombo = editingProduct && normalizeProductCategory(editingProduct.category) === 'combos'
+    && !editingProduct.combo_items?.length;
+  const usesComboStock = isCombo && (!isLegacyCombo || comboItems.length > 0);
+  const eligibleComboProducts = isCombo ? products.filter((product) => (
+    product.id !== editingProduct?.id &&
+    !['combos', 'phone-cover'].includes(normalizeProductCategory(product.category))
+  )) : [];
+  const comboProductsById = new Map(eligibleComboProducts.map((product) => [product.id, product]));
+  const includedProductIds = new Set(comboItems.map((item) => item.product_id));
+  const productsToAdd = eligibleComboProducts.filter((product) => !includedProductIds.has(product.id));
+  const canSaveCombo = !usesComboStock || (
+    comboItems.reduce((total, item) => total + item.quantity, 0) >= 2 &&
+    comboItems.every((item) => (
+      comboProductsById.has(item.product_id) && Number.isSafeInteger(item.quantity) && item.quantity > 0
+    ))
+  );
+  const phoneModelOptionsById = new Map(phoneModelOptions.map((option) => [option.model_id, option]));
 
   const getProductImage = (product: Product): string | null => {
     if (!product.images || !Array.isArray(product.images)) return null;
@@ -203,7 +226,7 @@ const AdminProducts = () => {
         formData.append('image', file);
 
         try {
-          const res = await apiUpload<{ imageUrl?: string }>(endpoints.upload, formData);
+          const res = await apiUpload<{ imageUrl?: string }>(endpoints.admin.productPhotoUpload, formData);
           if (typeof res.imageUrl === 'string' && res.imageUrl.trim()) {
             uploadedUrls.push(res.imageUrl.trim());
           } else {
@@ -272,14 +295,17 @@ const AdminProducts = () => {
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  const togglePhoneModel = (modelId: string, checked: boolean) => {
-    setPhoneModelOptions((current) =>
-      checked
-        ? current.some((option) => option.model_id === modelId)
-          ? current
-          : [...current, { model_id: modelId }]
-        : current.filter((option) => option.model_id !== modelId),
-    );
+  const setPhoneModelsSelected = (modelIds: string[], selected: boolean) => {
+    setPhoneModelOptions((current) => {
+      const targetIds = new Set(modelIds);
+      if (!selected) {
+        return current.filter((option) => !targetIds.has(option.model_id));
+      }
+
+      current.forEach((option) => targetIds.delete(option.model_id));
+      const addedOptions = Array.from(targetIds, (modelId) => ({ model_id: modelId }));
+      return [...current, ...addedOptions];
+    });
   };
 
   const updatePhoneModelOption = (
@@ -326,7 +352,7 @@ const AdminProducts = () => {
       });
       setNewModelName('');
       await fetchPhoneCatalog();
-      togglePhoneModel(created.id, true);
+      setPhoneModelsSelected([created.id], true);
       setPhoneBrandFilter(newModelBrandId);
       toast({ title: 'Phone model created and selected' });
     } catch (err: unknown) {
@@ -372,6 +398,11 @@ const AdminProducts = () => {
       return;
     }
 
+    if (!canSaveCombo || (usesComboStock && Number(price) <= 0)) {
+      toast({ title: 'Check the included products, quantities and combo price', variant: 'destructive' });
+      return;
+    }
+
     setSaving(true);
 
     // ✅ FIXED: Correct payload structure
@@ -382,13 +413,16 @@ const AdminProducts = () => {
       original_price: originalPrice ? Number(originalPrice) : null,
       category: isPhoneCase ? 'phone-cover' : category,
       images, // ✅ FIXED: Now correctly sends images array
-      stock: Number(stock),
+      stock: usesComboStock ? 0 : Number(stock),
       tags: tags.split(",").map(t => t.trim()).filter(Boolean),
       is_active: isActive,
       customization_options: { 
         canAddText, 
         canAddImage,
       },
+      ...(usesComboStock ? {
+        combo_items: comboItems.map(({ product_id, quantity }) => ({ product_id, quantity })),
+      } : {}),
       ...(isPhoneCase ? {
         cover_type_id: phoneCoverTypeId,
         requires_image: canAddImage && phoneRequiresImage,
@@ -492,6 +526,7 @@ const AdminProducts = () => {
     setCanAddText(false);
     setCanAddImage(false);
     setTags('');
+    setComboItems([]);
     setPhoneCoverTypeId('none');
     setPhoneModelOptions([]);
     setPhoneFeatured(false);
@@ -514,11 +549,9 @@ const AdminProducts = () => {
     setDescription(product.description || '');
     setPrice(product.price?.toString() || '');
     setOriginalPrice(product.original_price ? product.original_price.toString() : '');
-    setCategory(
-      normalizeProductCategory(product.category) === 'phone-cover'
-        ? 'Phone Covers'
-        : product.category || '',
-    );
+    const productCategory = normalizeProductCategory(product.category);
+    const categoryOption = productCategory === 'combos' ? 'Combos' : product.category || '';
+    setCategory(productCategory === 'phone-cover' ? 'Phone Covers' : categoryOption);
     
     const productImages = Array.isArray(product.images)
       ? product.images
@@ -535,9 +568,10 @@ const AdminProducts = () => {
     setCanAddText(Boolean(product.customization_options?.canAddText));
     setCanAddImage(Boolean(product.customization_options?.canAddImage));
     setTags(product.tags?.join(', ') || '');
+    setComboItems(product.combo_items ?? []);
 
     const catalogProduct = phoneCatalogProducts.find((entry) => entry.id === product.id);
-    if (normalizeProductCategory(product.category) === 'phone-cover') {
+    if (productCategory === 'phone-cover') {
       setPhoneCoverTypeId(catalogProduct?.cover_type_id || 'none');
       setPhoneModelOptions(
         catalogProduct?.models?.length
@@ -616,12 +650,12 @@ const AdminProducts = () => {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
-                    <Label htmlFor="price">Price (₹) *</Label>
+                    <Label htmlFor="price">{isCombo ? 'Combo price' : 'Price'} (₹) *</Label>
                     <Input 
                       id="price"
                       type="number" 
                       step="0.01"
-                      min="0"
+                      min={usesComboStock ? 0.01 : 0}
                       placeholder="99.99" 
                       value={price} 
                       onChange={e => setPrice(e.target.value)}
@@ -643,17 +677,19 @@ const AdminProducts = () => {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div>
-                    <Label htmlFor="stock">Stock Quantity</Label>
-                    <Input 
-                      id="stock"
-                      type="number" 
-                      min="0"
-                      placeholder="0" 
-                      value={stock} 
-                      onChange={e => setStock(e.target.value)}
-                    />
-                  </div>
+                  {!usesComboStock && (
+                    <div>
+                      <Label htmlFor="stock">Stock Quantity</Label>
+                      <Input
+                        id="stock"
+                        type="number"
+                        min="0"
+                        placeholder="0"
+                        value={stock}
+                        onChange={e => setStock(e.target.value)}
+                      />
+                    </div>
+                  )}
 
                   <div className="flex items-center space-x-2">
                     <Switch checked={isActive} onCheckedChange={setIsActive} />
@@ -671,6 +707,79 @@ const AdminProducts = () => {
                     rows={4}
                   />
                 </div>
+
+                {isCombo && (
+                  <fieldset className="space-y-3 rounded-xl border p-4">
+                    <legend className="px-1 font-semibold">Combo products</legend>
+                    <p className="text-sm text-muted-foreground">
+                      Add at least two units. Stock is calculated from the included products.
+                    </p>
+                    <Select
+                      value=""
+                      disabled={productsToAdd.length === 0}
+                      onValueChange={(productId) => setComboItems((current) => [
+                        ...current, { product_id: productId, quantity: 1 },
+                      ])}
+                    >
+                      <SelectTrigger aria-label="Add a product to the combo">
+                        <SelectValue placeholder={productsToAdd.length > 0 ? 'Add a product' : 'No more eligible products'} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {productsToAdd.map((product) => (
+                          <SelectItem key={product.id} value={product.id}>
+                            {product.name}{product.is_active ? '' : ' (inactive)'}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {comboItems.length > 0 && (
+                      <ul className="space-y-2">
+                        {comboItems.map((item) => {
+                          const product = comboProductsById.get(item.product_id);
+                          const itemName = product?.name || item.name || 'Unavailable product';
+                          const quantityId = `combo-quantity-${item.product_id}`;
+                          return (
+                            <li key={item.product_id} className="flex flex-wrap items-end gap-3 rounded-lg border p-3">
+                              <div className="min-w-32 flex-1 self-center">
+                                <p className="break-words text-sm font-medium">{itemName}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  {product?.is_active ? `${product.stock} in stock` : product ? 'Inactive' : 'Unavailable'}
+                                </p>
+                              </div>
+                              <div className="w-24 space-y-1">
+                                <Label htmlFor={quantityId} className="text-xs">Quantity</Label>
+                                <Input
+                                  id={quantityId}
+                                  type="number"
+                                  min={1}
+                                  step={1}
+                                  value={item.quantity || ''}
+                                  onChange={(event) => {
+                                    const quantity = Number(event.target.value);
+                                    setComboItems((current) => current.map((entry) =>
+                                      entry.product_id === item.product_id ? { ...entry, quantity } : entry,
+                                    ));
+                                  }}
+                                />
+                              </div>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`Remove ${itemName} from combo`}
+                                onClick={() => setComboItems((current) =>
+                                  current.filter((entry) => entry.product_id !== item.product_id),
+                                )}
+                              >
+                                <X className="h-4 w-4" />
+                              </Button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </fieldset>
+                )}
 
                 {isPhoneCase && (
                   <Card className="border-accent/40 bg-accent/5">
@@ -749,7 +858,7 @@ const AdminProducts = () => {
                                   Leave every model unchecked to make the case available for all models.
                                 </p>
                               </div>
-                              <div className="flex gap-2">
+                              <div className="flex flex-wrap gap-2">
                                 <Select value={phoneBrandFilter} onValueChange={setPhoneBrandFilter}>
                                   <SelectTrigger className="w-44">
                                     <SelectValue placeholder="Filter brand" />
@@ -761,6 +870,15 @@ const AdminProducts = () => {
                                     ))}
                                   </SelectContent>
                                 </Select>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  title="Select all models across all brands"
+                                  onClick={() => setPhoneModelsSelected(phoneModels.map((model) => model.id), true)}
+                                  disabled={phoneModels.every((model) => phoneModelOptionsById.has(model.id))}
+                                >
+                                  Select all
+                                </Button>
                                 {phoneModelOptions.length > 0 && (
                                   <Button type="button" variant="outline" onClick={() => setPhoneModelOptions([])}>
                                     Clear ({phoneModelOptions.length})
@@ -785,22 +903,22 @@ const AdminProducts = () => {
                                           variant="ghost"
                                           onClick={() => {
                                             const allSelected = brandModels.every((model) =>
-                                              phoneModelOptions.some((option) => option.model_id === model.id),
+                                              phoneModelOptionsById.has(model.id),
                                             );
-                                            brandModels.forEach((model) => togglePhoneModel(model.id, !allSelected));
+                                            setPhoneModelsSelected(brandModels.map((model) => model.id), !allSelected);
                                           }}
                                         >
                                           Select brand
                                         </Button>
                                       </div>
                                       {brandModels.map((model) => {
-                                        const option = phoneModelOptions.find((entry) => entry.model_id === model.id);
+                                        const option = phoneModelOptionsById.get(model.id);
                                         return (
                                           <div key={model.id} className="rounded-lg border p-3">
                                             <label className="flex cursor-pointer items-center gap-3">
                                               <Checkbox
                                                 checked={Boolean(option)}
-                                                onCheckedChange={(checked) => togglePhoneModel(model.id, checked === true)}
+                                                onCheckedChange={(checked) => setPhoneModelsSelected([model.id], checked === true)}
                                               />
                                               <span className="font-medium">{model.name}</span>
                                             </label>
@@ -1060,6 +1178,7 @@ const AdminProducts = () => {
                       !name.trim() ||
                       !price ||
                       !category ||
+                      !canSaveCombo ||
                       (isPhoneCase && phoneCoverTypeId === 'none')
                     }
                   >
@@ -1068,11 +1187,7 @@ const AdminProducts = () => {
                         <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                         {editingProduct ? 'Updating...' : 'Creating...'}
                       </>
-                    ) : (
-                      editingProduct
-                        ? isPhoneCase ? 'Update Phone Case' : 'Update Product'
-                        : isPhoneCase ? 'Create Phone Case' : 'Create Product'
-                    )}
+                    ) : `${editingProduct ? 'Update' : 'Create'} ${productType}`}
                   </Button>
                   <Button
                     type="button"

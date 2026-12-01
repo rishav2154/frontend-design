@@ -311,11 +311,6 @@ const Checkout = () => {
      RAZORPAY CHECKOUT (ONLINE / PARTIAL)
   =============================== */
 
-  const PARTIAL_PREPAID_PERCENT = 50;
-
-  const computeFinalAmount = () =>
-    Number(total.toFixed(2));
-
   const handleRazorpayPayment = async (mode: "online" | "partial") => {
 
     const loaded =
@@ -333,17 +328,16 @@ const Checkout = () => {
     }
 
     try {
-      /* ===============================
-         CALCULATE PAYABLE AMOUNT
-         partial = 50% advance, rest on delivery
-      ================================ */
-
-      const finalAmount = computeFinalAmount();
-
-      const payableAmount = mode === "partial"
-        ? Number((finalAmount * PARTIAL_PREPAID_PERCENT / 100).toFixed(2))
-        : finalAmount;
-
+      const checkoutSnapshot = {
+        items,
+        shipping_address: {
+          full_name: address.fullName, phone: address.phone, address_line1: address.addressLine1,
+          address_line2: address.addressLine2, city: address.city, state: address.state, pincode: address.pincode,
+        },
+        coupon: activeCoupons[0]?.code || null,
+        coupons: activeCoupons.map((coupon) => coupon.code),
+        payment_method: mode,
+      };
 
       /* ===============================
          CREATE RAZORPAY ORDER
@@ -352,9 +346,7 @@ const Checkout = () => {
       const razorpayOrder =
         await apiFetch(endpoints.checkout.createRazorpayOrder, {
           method: "POST",
-          body: JSON.stringify({
-            amount: payableAmount
-          })
+          body: JSON.stringify(checkoutSnapshot)
         });
 
 
@@ -400,19 +392,6 @@ const Checkout = () => {
             const res = await apiFetch(endpoints.checkout.checkout, {
               method: "POST",
               body: JSON.stringify({
-                items,
-                shipping_address: {
-                  full_name: address.fullName,
-                  phone: address.phone,
-                  address_line1: address.addressLine1,
-                  address_line2: address.addressLine2,
-                  city: address.city,
-                  state: address.state,
-                  pincode: address.pincode
-                },
-                coupon: activeCoupons[0]?.code || null,
-                coupons: activeCoupons.map((coupon) => coupon.code),
-                payment_method: mode,
                 payment_id: response.razorpay_payment_id,
                 razorpay_order_id: response.razorpay_order_id,
                 razorpay_signature: response.razorpay_signature

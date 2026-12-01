@@ -1,9 +1,9 @@
-import productTshirt from '@/assets/product-tshirt.jpg';
-import productMug from '@/assets/product-mug.jpg';
-import productFrame from '@/assets/product-frame.jpg';
-import productPhone from '@/assets/product-phone.jpg';
-import productPoster from '@/assets/product-poster.jpg';
-import productCombo from '@/assets/product-combo.jpg';
+import productTshirt from '@/assets/product-tshirt.webp';
+import productMug from '@/assets/product-mug.webp';
+import productFrame from '@/assets/product-frame.webp';
+import productPhone from '@/assets/product-phone.webp';
+import productPoster from '@/assets/product-poster.webp';
+import productCombo from '@/assets/product-combo.webp';
 
 export interface Product {
   id: string;

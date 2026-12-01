@@ -7,6 +7,17 @@ import {
   type ProductCategoryMetadata,
 } from "@/lib/productTaxonomy";
 
+export interface ComboItem {
+  product_id: string;
+  quantity: number;
+  name?: string | null;
+}
+
+export interface ProductImageVariant {
+  width: number;
+  url: string;
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -15,11 +26,13 @@ export interface Product {
   originalPrice?: number;
   category: string;
   images: string[];
+  imageVariants?: Record<string, ProductImageVariant[]>;
   rating?: number;
   reviewCount?: number;
   isCustomizable: boolean;
   tags: string[];
   stock: number;
+  comboItems?: ComboItem[];
   customizationOptions?: {
     canAddText: boolean;
     canAddImage: boolean;
@@ -153,6 +166,19 @@ const mapApiProduct = (value: unknown): Product | null => {
   const images = sanitizeStringList(value.images).slice(0, 5);
   if (images.length === 0 && imageUrl) images.push(imageUrl);
   if (images.length === 0) images.push(FALLBACK_IMAGE);
+  const rawVariants = value.image_variants;
+  const imageVariants = Object.fromEntries(images.flatMap((image) => {
+    const variants = isRecord(rawVariants) && Object.prototype.hasOwnProperty.call(rawVariants, image)
+      ? rawVariants[image]
+      : undefined;
+    if (!Array.isArray(variants)) return [];
+    const valid = variants.filter((variant): variant is ProductImageVariant =>
+      isRecord(variant) && typeof variant.width === 'number' &&
+      Number.isSafeInteger(variant.width) && variant.width > 0 &&
+      typeof variant.url === 'string' && /^\/uploads\/[a-z\d_./-]+$/i.test(variant.url),
+    );
+    return valid.length ? [[image, valid]] : [];
+  }));
 
   const price = Math.max(0, toFiniteNumber(value.price) ?? 0);
   const originalPriceValue = toFiniteNumber(
@@ -172,6 +198,13 @@ const mapApiProduct = (value: unknown): Product | null => {
     reviewCountValue !== undefined && reviewCountValue >= 0
       ? Math.floor(reviewCountValue)
       : undefined;
+  const comboItems = parseList(value.combo_items, false).flatMap((item): ComboItem[] => {
+    if (!isRecord(item)) return [];
+    const productId = sanitizeId(item.product_id);
+    const quantity = toFiniteNumber(item.quantity);
+    if (!productId || !Number.isSafeInteger(quantity) || quantity < 1) return [];
+    return [{ product_id: productId, quantity, name: sanitizeString(item.name) || null }];
+  });
 
   return {
     id,
@@ -183,11 +216,13 @@ const mapApiProduct = (value: unknown): Product | null => {
       : {}),
     category: normalizeProductCategory(value.category),
     images,
+    ...(Object.keys(imageVariants).length ? { imageVariants } : {}),
     ...(rating !== undefined ? { rating } : {}),
     ...(reviewCount !== undefined ? { reviewCount } : {}),
     isCustomizable: canAddText || canAddImage,
     tags: sanitizeStringList(value.tags, true),
     stock: Math.max(0, Math.floor(toFiniteNumber(value.stock) ?? 0)),
+    ...(comboItems.length ? { comboItems } : {}),
     customizationOptions: {
       canAddText,
       canAddImage,
@@ -211,14 +246,14 @@ const extractProductRows = (data: unknown): unknown[] => {
 };
 
 const fetchProducts = async (): Promise<Product[]> => {
-  const data = await apiFetch<unknown>(endpoints.products.list);
+  const data = await apiFetch<unknown>(endpoints.products.responsiveList, { skipAuth: true });
 
   return extractProductRows(data)
     .map(mapApiProduct)
     .filter((product): product is Product => product !== null);
 };
 
-export const useProducts = (category?: string) => {
+export const useProducts = (category?: string, enabled = true) => {
   const normalizedCategory = category?.trim()
     ? normalizeProductCategory(category)
     : undefined;
@@ -226,6 +261,7 @@ export const useProducts = (category?: string) => {
   return useQuery<Product[], Error, Product[]>({
     queryKey: PRODUCTS_QUERY_KEY,
     queryFn: fetchProducts,
+    enabled,
     staleTime: PRODUCTS_STALE_TIME,
     select: normalizedCategory
       ? (products) =>
@@ -248,8 +284,9 @@ export const useProduct = (id: string) => {
   return useQuery<Product | null, Error>({
     queryKey: ["product", normalizedId],
     queryFn: async () => {
-      const data = await apiFetch<unknown>(endpoints.products.detail, {
+      const data = await apiFetch<unknown>(endpoints.products.responsiveDetail, {
         args: [normalizedId],
+        skipAuth: true,
       });
       if (!data) return null;
       return mapApiProduct(data);

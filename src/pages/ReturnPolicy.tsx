@@ -142,7 +142,7 @@ const ReturnPolicy = () => {
             <Mail className="w-10 h-10 text-accent mx-auto mb-4" />
             <h3 className="text-xl font-semibold mb-2">Still have questions?</h3>
             <p className="text-muted-foreground mb-6">Our support team is here to help you 6 days a week.</p>
-            <a href="mailto:daljeet0113@gmail.com" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent-gradient px-6 py-3 font-medium text-accent-foreground transition-opacity hover:opacity-90 min-[360px]:w-auto">
+            <a href="mailto:daljeet0113@gmail.com" className="btn-luxury inline-flex w-full items-center justify-center gap-2 px-6 min-[360px]:w-auto">
               <Mail className="w-4 h-4" /> Email Us
             </a>
           </motion.div>

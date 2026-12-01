@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark" data-theme="dark" style="color-scheme: dark">
+<html lang="en" class="light" data-theme="light" style="color-scheme: light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -9,38 +9,10 @@
     <meta name="author" content="The Design Hive" />
     <meta
       name="theme-color"
-      content="#241912"
-      data-light="#f4eadc"
-      data-dark="#241912"
+      content="#fffdfa"
+      data-light="#fffdfa"
+      data-dark="#000000"
     />
-    <script>
-      (() => {
-        const storageKey = 'design-hive-theme';
-        const fallbackTheme = 'dark';
-        let theme = fallbackTheme;
-
-        try {
-          const storedTheme = localStorage.getItem(storageKey);
-          if (storedTheme === 'light' || storedTheme === 'dark') {
-            theme = storedTheme;
-          } else if (storedTheme !== null) {
-            localStorage.removeItem(storageKey);
-          }
-        } catch {
-          // Keep the safe fallback when storage is unavailable.
-        }
-
-        const root = document.documentElement;
-        root.classList.remove('light', 'dark');
-        root.classList.add(theme);
-        root.dataset.theme = theme;
-        root.style.colorScheme = theme;
-
-        const themeColor = document.querySelector('meta[name="theme-color"]');
-        const color = theme === 'light' ? themeColor?.dataset.light : themeColor?.dataset.dark;
-        if (themeColor && color) themeColor.content = color;
-      })();
-    </script>
 
     <meta property="og:title" content="The Design Hive | Custom Phone Cases &amp; Personalised Gifts" />
     <meta property="og:description" content="Shop custom phone cases and personalised mugs, frames, keychains, lamps, and more from The Design Hive." />
@@ -52,13 +24,18 @@
     <meta name="twitter:description" content="Shop custom phone cases and personalised mugs, frames, keychains, lamps, and more from The Design Hive." />
     <meta name="twitter:image" content="/og-phone-case.jpg" />
 
+    <link rel="preload" as="font" type="font/woff2" href="/src/assets/bricolage-grotesque-bold.woff2" crossorigin />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&amp;display=swap" />
+
     <!-- Meta Pixel Code -->
     <script>
       !function(f,b,e,v,n,t,s)
       {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
       n.callMethod.apply(n,arguments):n.queue.push(arguments)};
       if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-      n.queue=[];t=b.createElement(e);t.async=!0;
+      n.queue=[];t=b.createElement(e);t.async=!0;t.setAttribute('fetchpriority','low');
       t.src=v;s=b.getElementsByTagName(e)[0];
       s.parentNode.insertBefore(t,s)}(window, document,'script',
       'https://connect.facebook.net/en_US/fbevents.js');

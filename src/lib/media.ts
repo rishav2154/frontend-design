@@ -1,11 +1,12 @@
-import productCombo from '@/assets/product-combo.jpg';
-import productFrame from '@/assets/product-frame.jpg';
-import productMug from '@/assets/product-mug.jpg';
-import productPhone from '@/assets/product-phone.jpg';
-import productPoster from '@/assets/product-poster.jpg';
-import productTshirt from '@/assets/product-tshirt.jpg';
+import productCombo from '@/assets/product-combo.webp';
+import productFrame from '@/assets/product-frame.webp';
+import productMug from '@/assets/product-mug.webp';
+import productPhone from '@/assets/product-phone.webp';
+import productPoster from '@/assets/product-poster.webp';
+import productTshirt from '@/assets/product-tshirt.webp';
 import { API_BASE } from '@/lib/endpoints';
 import { normalizeProductCategory } from '@/lib/productTaxonomy';
+import type { Product } from '@/hooks/useProducts';
 
 const GENERIC_FALLBACK_IMAGE = productCombo;
 
@@ -22,7 +23,7 @@ const categoryFallbacks: Record<string, string> = {
 };
 
 const isLoopbackHost = (hostname: string) =>
-  hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+  hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
 
 const getConfiguredApiUrl = () => {
   try {
@@ -34,6 +35,13 @@ const getConfiguredApiUrl = () => {
 
 export const getProductFallbackImage = (category?: unknown) =>
   categoryFallbacks[normalizeProductCategory(category)] ?? GENERIC_FALLBACK_IMAGE;
+
+export const getProductImageSrcSet = (product: Product, image: string) => {
+  const variants = product.imageVariants && Object.prototype.hasOwnProperty.call(product.imageVariants, image)
+    ? product.imageVariants[image]
+    : undefined;
+  return variants?.map(({ url, width }) => `${API_BASE}${url} ${width}w`).join(', ');
+};
 
 export const resolveMediaUrl = (value: unknown): string | null => {
   if (typeof value !== 'string') return null;
@@ -48,7 +56,8 @@ export const resolveMediaUrl = (value: unknown): string | null => {
   try {
     const parsed = new URL(candidate, apiUrl ?? window.location.origin);
 
-    if (isLoopbackHost(parsed.hostname) && apiUrl && !isLoopbackHost(apiUrl.hostname)) {
+    if (apiUrl && isLoopbackHost(parsed.hostname) &&
+        (!isLoopbackHost(apiUrl.hostname) || parsed.pathname.startsWith('/uploads/'))) {
       parsed.protocol = apiUrl.protocol;
       parsed.host = apiUrl.host;
     }

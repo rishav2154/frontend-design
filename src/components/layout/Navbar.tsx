@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -9,7 +9,6 @@ import {
   Package,
   Search,
   ShoppingBag,
-  Sparkles,
   User,
   X,
 } from 'lucide-react';
@@ -22,9 +21,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { SearchDialog } from '@/components/search/SearchDialog';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
-import { shouldShowMobileBottomNav } from '@/lib/mobileNavigation';
+
+const SearchDialog = lazy(() =>
+  import('@/components/search/SearchDialog').then(({ SearchDialog }) => ({ default: SearchDialog })),
+);
 
 const navLinks = [
   { name: 'Home', path: '/' },
@@ -55,12 +56,18 @@ export const Navbar = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [hasOpenedSearch, setHasOpenedSearch] = useState(false);
+
+  const openSearch = () => {
+    setHasOpenedSearch(true);
+    setSearchOpen(true);
+  };
 
   const location = useLocation();
+  const isHome = location.pathname === '/';
   const navigate = useNavigate();
   const menuRef = useRef<HTMLDivElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
-  const hasMobileBottomNav = shouldShowMobileBottomNav(location.pathname);
 
   const totalItems = useCartStore((state) => state.getTotalItems());
   const wishlistItems = useWishlistStore((state) => state.items);
@@ -201,22 +208,26 @@ export const Navbar = () => {
     </DropdownMenu>
   );
 
+  const accountControl = user ? accountMenu : (
+    <Link to="/auth" className="home-nav-icon is-account relative hidden xl:inline-flex" aria-label="Sign in or create an account">
+      <User className="h-[18px] w-[18px]" aria-hidden="true" />
+    </Link>
+  );
+
   return (
     <>
       <a href="#main-content" className="home-skip-link">Skip to main content</a>
 
       <motion.header
-        initial={{ y: -90, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
+        initial={isHome ? false : { y: -90, opacity: 0 }}
+        animate={isHome ? undefined : { y: 0, opacity: 1 }}
         transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-        className="home-editorial-surface home-navbar-header fixed inset-x-0 top-0 z-50"
+        className={`home-navbar-header home-landing-header z-50 ${isHome ? '' : 'is-fixed'}`}
       >
         <div className={`home-navbar-shell ${isScrolled ? 'is-scrolled' : ''}`}>
           <nav className="flex h-14 items-center justify-between gap-2 px-2 sm:h-16 sm:px-3 lg:px-4" aria-label="Primary navigation">
             <Link to="/" className="home-logo-link flex min-w-0 items-center gap-2 rounded-full" aria-label="The Design Hive home">
-              <span className="home-logo-mark" aria-hidden="true">
-                <Sparkles className="h-4 w-4" strokeWidth={1.8} />
-              </span>
+              <span className="home-landing-logo" aria-hidden="true" />
               <span className="font-editorial block truncate text-[1.08rem] tracking-[-0.025em] min-[360px]:text-lg sm:text-xl">
                 The Design Hive
               </span>
@@ -240,21 +251,25 @@ export const Navbar = () => {
             </div>
 
             <div className="home-nav-actions shrink-0">
-              <div className="home-theme-control hidden lg:block">
+              <div className="home-theme-control">
                 <ThemeToggle />
               </div>
 
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.95 }}
-                onClick={() => setSearchOpen(true)}
-                className="home-nav-icon relative hidden lg:inline-flex"
+                onClick={openSearch}
+                className="home-nav-icon relative inline-flex"
                 aria-label="Search products"
               >
                 <Search className="h-[18px] w-[18px]" aria-hidden="true" />
               </motion.button>
 
-              <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
+              {hasOpenedSearch && (
+                <Suspense fallback={null}>
+                  <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
+                </Suspense>
+              )}
 
               <Link
                 to="/wishlist"
@@ -267,26 +282,23 @@ export const Navbar = () => {
                 )}
               </Link>
 
+              {accountControl}
+
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.95 }}
                 onClick={openCart}
-                className={`home-nav-icon relative ${hasMobileBottomNav ? 'hidden min-[360px]:inline-flex' : 'inline-flex'}`}
-                aria-label={`Open cart${totalItems > 0 ? `, ${totalItems} item${totalItems === 1 ? '' : 's'}` : ''}`}
+                className="home-nav-icon home-landing-cart relative inline-flex"
+                aria-label={`Open cart, ${totalItems} item${totalItems === 1 ? '' : 's'}`}
               >
                 <ShoppingBag className="h-[18px] w-[18px]" aria-hidden="true" />
+                <span className="home-cart-label" aria-hidden="true">Cart · {totalItems > 99 ? '99+' : totalItems}</span>
                 {totalItems > 0 && (
-                  <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="home-nav-count" aria-hidden="true">
-                    {totalItems}
-                  </motion.span>
+                  <span className="home-nav-count home-cart-count" aria-hidden="true">
+                    {totalItems > 99 ? '99+' : totalItems}
+                  </span>
                 )}
               </motion.button>
-
-              {user ? accountMenu : (
-                <Link to="/auth" className="home-nav-icon is-account relative hidden xl:inline-flex" aria-label="Sign in or create an account">
-                  <User className="h-[18px] w-[18px]" aria-hidden="true" />
-                </Link>
-              )}
 
               <motion.button
                 ref={menuTriggerRef}
@@ -331,7 +343,7 @@ export const Navbar = () => {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -10, scale: 0.985 }}
               transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-              className="home-editorial-surface home-mobile-menu xl:hidden"
+              className="home-mobile-menu home-landing-menu xl:hidden"
             >
               <div className="space-y-0.5">
                 {navLinks.map((link) => {
@@ -356,7 +368,7 @@ export const Navbar = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    setSearchOpen(true);
+                    openSearch();
                     setIsMobileMenuOpen(false);
                   }}
                   className="home-mobile-menu-action"

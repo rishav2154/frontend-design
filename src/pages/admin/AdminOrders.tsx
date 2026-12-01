@@ -1,3 +1,4 @@
+import { OrderPhoto, downloadOrderPhoto } from "@/components/orders/OrderPhoto";
 import { useEffect, useState } from 'react';
 import { AdminLayout } from '@/components/admin/AdminLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,7 +12,8 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useInvoiceDownload } from '@/hooks/useInvoiceDownload';
-import { Loader2, Eye, Package, FileText, User } from 'lucide-react';
+import type { ComboItem } from '@/hooks/useProducts';
+import { Loader2, Eye, Package, FileText, User, Download } from 'lucide-react';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
@@ -28,6 +30,7 @@ const statusColors: Record<string, string> = {
 // ✅ MATCHES BACKEND API FIELDS EXACTLY
 interface Order {
   id: string;
+  order_number: string;
   user_id: string;
   status: string;
   payment_method: string;
@@ -57,11 +60,13 @@ interface OrderItem {
   price: number | string;
   customization?: {
     imageUrl?: string;
+    designUrl?: string;
     text?: string;
     brand?: string;
     model?: string;
     coverType?: string;
     specialInstructions?: string;
+    combo_items?: ComboItem[];
   } | null;
 }
 
@@ -71,17 +76,31 @@ const AdminOrders = () => {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [orderItems, setOrderItems] = useState<OrderItem[]>([]);
   const [itemsLoading, setItemsLoading] = useState(false);
+  const [downloadingPhotoId, setDownloadingPhotoId] = useState<string | null>(null);
   const { toast } = useToast();
   const { downloadInvoice, downloading } = useInvoiceDownload();
+
+  const downloadUploadedPhoto = async (item: OrderItem) => {
+    const source = item.customization?.imageUrl || item.customization?.designUrl;
+    if (!source || !selectedOrder || downloadingPhotoId !== null) return;
+    setDownloadingPhotoId(item.id);
+    try {
+      await downloadOrderPhoto(source, "order-" + selectedOrder.id.slice(-8) + "-" + item.product_name + "-design");
+    } catch {
+      toast({ title: 'Photo download failed', description: 'The uploaded photo could not be downloaded.', variant: 'destructive' });
+    } finally {
+      setDownloadingPhotoId(null);
+    }
+  };
 
   const fetchOrders = async () => {
     try {
       const data = await apiFetch(endpoints.admin.orders);
-      console.log('🔍 RAW ORDERS:', data);
 
       // ✅ Process backend response - address is JSON string
       const safeOrders: Order[] = (Array.isArray(data) ? data : []).map((order: any) => ({
         id: order?.id || '',
+        order_number: order?.order_number || order?.id || '',
         user_id: order?.user_id || '',
         status: order?.status || 'pending',
         payment_method: order?.payment_method || 'cod',
@@ -128,16 +147,12 @@ const AdminOrders = () => {
     return order?.customer_name || 'Customer';
   };
 
-  const getOrderNumber = (order: Order | null): string => {
-    return `ORD-${order?.id.slice(-8).toUpperCase()}`;
-  };
-
   // ✅ Status update
   const handleStatusChange = async (orderId: string, status: string) => {
     try {
       await apiFetch(endpoints.admin.orderStatus, {
         args: [orderId],
-        method: 'PATCH',
+        method: 'PUT',
         body: JSON.stringify({ status }),
       });
       toast({ title: '✅ Status Updated!' });
@@ -223,7 +238,7 @@ const AdminOrders = () => {
                     {orders.map((order) => (
                       <TableRow key={order.id} className="hover:bg-muted/30 border-b last:border-b-0">
                         <TableCell className="font-mono font-semibold text-primary/90">
-                          {getOrderNumber(order)}
+                          {order.order_number}
                         </TableCell>
                         <TableCell className="font-medium text-foreground/90">
                           <div className="flex items-center gap-2">
@@ -320,7 +335,7 @@ const AdminOrders = () => {
                       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
                           <p className="break-all font-mono text-sm font-semibold text-primary/90">
-                            {getOrderNumber(order)}
+                            {order.order_number}
                           </p>
                           <div className="mt-2 flex min-w-0 items-center gap-2">
                             <User className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -417,7 +432,7 @@ const AdminOrders = () => {
               <div className="flex flex-col items-stretch gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                   <DialogTitle className="break-all text-xl font-bold sm:text-2xl">
-                    Order #{getOrderNumber(selectedOrder)}
+                    Order #{selectedOrder?.order_number}
                   </DialogTitle>
                   <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground sm:gap-4">
                     <span>Customer: {getCustomerName(selectedOrder)}</span>
@@ -550,6 +565,18 @@ const AdminOrders = () => {
                               Item Total: ₹{(item.quantity * Number(item.price || 0)).toLocaleString('en-IN')}
                             </span>
                           </div>
+                          {!!item.customization?.combo_items?.length && (
+                            <div className="mb-3 space-y-1 rounded-lg border bg-muted/30 p-3 text-sm">
+                              <p className="font-medium">Items to pack</p>
+                              <ul className="text-muted-foreground">
+                                {item.customization.combo_items.map((component) => (
+                                  <li key={component.product_id} className="break-words">
+                                    {component.quantity * item.quantity} × {component.name}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
                           {item.customization?.text && (
                             <div className="mb-3 break-words rounded-lg border border-green-100 bg-green-50 p-3">
                               <span className="font-medium text-black">✏️ Custom Text: </span>
@@ -572,13 +599,25 @@ const AdminOrders = () => {
                             </div>
                           )}
                         </div>
-                        {item.customization?.imageUrl && (
+                        {(item.customization?.imageUrl || item.customization?.designUrl) && (
                           <div className="flex w-full flex-col gap-3 sm:ml-auto sm:w-auto sm:items-end">
-                            <img
-                              src={item.customization.imageUrl}
+                            <OrderPhoto
+                              src={item.customization.imageUrl || item.customization.designUrl || ''}
                               alt="Custom design"
                               className="h-auto max-h-48 w-full rounded-2xl border-2 border-border object-cover shadow-lg sm:h-32 sm:w-32"
                             />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={downloadingPhotoId !== null}
+                              onClick={() => void downloadUploadedPhoto(item)}
+                            >
+                              {downloadingPhotoId === item.id
+                                ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+                                : <Download aria-hidden="true" className="h-4 w-4" />}
+                              {downloadingPhotoId === item.id ? 'Downloading…' : 'Download photo'}
+                            </Button>
                           </div>
                         )}
                       </div>

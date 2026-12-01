@@ -1,3 +1,4 @@
+import { OrderPhoto, fetchOrderPhoto } from "@/components/orders/OrderPhoto";
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import {
@@ -114,7 +115,7 @@ const OrdersHistory = () => {
 
     setDownloadingImage(imageUrl);
     try {
-      const response = await fetch(imageUrl);
+      const response = await fetchOrderPhoto(imageUrl);
       if (!response.ok) throw new Error('Image fetch failed');
       
       const blob = await response.blob();
@@ -363,7 +364,7 @@ const OrdersHistory = () => {
                               {hasCustomDesign(item) && (
                                 <div className="ml-0 flex shrink-0 flex-row items-center justify-between gap-3 min-[420px]:ml-auto min-[420px]:flex-col min-[420px]:items-end min-[420px]:gap-2">
                                   <div className="relative">
-                                    <img
+                                    <OrderPhoto
                                       src={item.customization!.imageUrl!}
                                       className="w-16 h-16 rounded-lg object-cover border shadow-sm"
                                       alt="Your design"

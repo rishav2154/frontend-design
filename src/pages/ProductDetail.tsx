@@ -16,16 +16,19 @@ import { useWishlistStore, WishlistItem } from '@/store/wishlistStore';
 import { ProductCard } from '@/components/products/ProductCard';
 import { ProductReviews } from '@/components/reviews/ProductReviews';
 import { apiUpload, endpoints } from '@/lib/api';
+import { getProductImageSrcSet } from '@/lib/media';
 
 const getErrorMessage = (error: unknown) =>
   error instanceof Error ? error.message : 'Something went wrong';
+
+const highPriorityImageProps = { fetchpriority: 'high' } as const;
 
 const ProductDetail = () => {
   const { id } = useParams<{ id: string }>();
   const { toast } = useToast();
 
   const { data: product, isLoading } = useProduct(id || '');
-  const { data: allProducts = [] } = useProducts();
+  const { data: relatedCatalog = [] } = useProducts(product?.category, Boolean(product));
 
   const addItem = useCartStore((s) => s.addItem);
   const openCart = useCartStore((s) => s.openCart);
@@ -141,12 +144,18 @@ const ProductDetail = () => {
     }
   };
 
+  const isLinkedCombo = Boolean(product.comboItems?.length);
+  const comboSoldOut = isLinkedCombo && product.stock <= 0;
+  const selectedQuantity = isLinkedCombo ? Math.min(quantity, Math.max(1, product.stock)) : quantity;
+
   const handleAddToCart = () => {
+    if (comboSoldOut) return;
+
     addItem({
       productId: product.id,
       name: product.name,
       price: product.price,
-      quantity,
+      quantity: selectedQuantity,
       image: galleryImages[0] || '/placeholder.svg',
       customization: {
         text: customText || undefined,
@@ -155,11 +164,11 @@ const ProductDetail = () => {
       },
     });
     openCart();
-    toast({ title: `Added ${quantity} item(s) to cart` });
+    toast({ title: `Added ${selectedQuantity} item(s) to cart` });
   };
 
-  const relatedProducts = allProducts
-    .filter((p) => p.category === product.category && p.id !== product.id)
+  const relatedProducts = relatedCatalog
+    .filter((p) => p.id !== product.id)
     .slice(0, 4);
 
   const isCustomizable = product.customizationOptions?.canAddText || 
@@ -184,14 +193,18 @@ const ProductDetail = () => {
             {/* Product image gallery */}
             <div className="min-w-0 space-y-3">
               <div
-                className="glass-card relative aspect-square min-w-0 touch-pan-y select-none overflow-hidden rounded-2xl sm:rounded-3xl"
+                className="glass-card product-detail-gallery relative aspect-square min-w-0 touch-pan-y select-none overflow-hidden rounded-2xl sm:rounded-3xl"
                 onTouchStart={handleGalleryTouchStart}
                 onTouchEnd={handleGalleryTouchEnd}
                 aria-label={`${product.name} image gallery`}
               >
                 <motion.img
+                  {...highPriorityImageProps}
                   key={selectedProductImage}
                   src={selectedProductImage}
+                  srcSet={getProductImageSrcSet(product, selectedProductImage)}
+                  sizes="(min-width: 1024px) 46vw, 94vw"
+                  decoding="async"
                   alt={`${product.name} - image ${selectedImageIndex + 1}`}
                   className="h-full w-full object-cover"
                   initial={{ opacity: 0.45 }}
@@ -199,7 +212,9 @@ const ProductDetail = () => {
                   transition={{ duration: 0.2 }}
                   draggable={false}
                   onError={(event) => {
-                    event.currentTarget.src = '/placeholder.svg';
+                    const image = event.currentTarget;
+                    if (image.hasAttribute('srcset')) image.removeAttribute('srcset');
+                    else if (image.getAttribute('src') !== '/placeholder.svg') image.src = '/placeholder.svg';
                   }}
                 />
 
@@ -246,6 +261,8 @@ const ProductDetail = () => {
                       <img
                         src={image}
                         alt=""
+                        loading="lazy"
+                        decoding="async"
                         className="h-full w-full object-cover"
                         draggable={false}
                         onError={(event) => {
@@ -280,6 +297,19 @@ const ProductDetail = () => {
 
               {/* Description & Price */}
               <p className="break-words text-base leading-relaxed text-muted-foreground sm:text-lg">{product.description}</p>
+
+              {isLinkedCombo && (
+                <div className="space-y-2 rounded-xl bg-muted/50 p-4">
+                  <h2 className="font-semibold">What's included</h2>
+                  <ul className="space-y-1 text-sm text-muted-foreground">
+                    {product.comboItems.map((item) => (
+                      <li key={item.product_id} className="break-words">
+                        {item.quantity} × {item.name || 'Unavailable product'}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               
               <div className="space-y-2">
                 <div className="break-words text-3xl font-bold text-foreground min-[360px]:text-4xl">
@@ -365,36 +395,37 @@ const ProductDetail = () => {
                 <span className="font-medium">Quantity:</span>
                 <div className="flex items-center bg-background border rounded-xl p-2 space-x-2">
                   <button
-                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                    onClick={() => setQuantity(Math.max(1, selectedQuantity - 1))}
                     className="w-12 h-12 flex items-center justify-center hover:bg-muted rounded-lg transition-all"
                   >
                     <Minus className="w-5 h-5" />
                   </button>
                   <span className="w-16 text-center font-mono text-xl font-bold">
-                    {quantity}
+                    {selectedQuantity}
                   </span>
                   <button
-                    onClick={() => setQuantity(quantity + 1)}
-                    className="w-12 h-12 flex items-center justify-center hover:bg-muted rounded-lg transition-all"
+                    onClick={() => setQuantity(selectedQuantity + 1)}
+                    disabled={isLinkedCombo && selectedQuantity >= product.stock}
+                    className="w-12 h-12 flex items-center justify-center hover:bg-muted rounded-lg transition-all disabled:opacity-50"
                   >
                     <Plus className="w-5 h-5" />
                   </button>
                 </div>
                 <div className="text-2xl font-bold text-primary">
-                  ₹{(product.price * quantity).toLocaleString()}
+                  ₹{(product.price * selectedQuantity).toLocaleString()}
                 </div>
               </div>
 
               {/* Add to Cart */}
               <motion.button
                 onClick={handleAddToCart}
-                disabled={uploading}
-                className="w-full bg-primary hover:bg-primary/90 text-primary-foreground text-lg font-bold py-4 px-8 rounded-2xl flex items-center justify-center gap-3 shadow-xl hover:shadow-2xl transition-all border-0"
+                disabled={uploading || comboSoldOut}
+                className="w-full bg-primary hover:bg-primary/90 text-primary-foreground text-lg font-bold py-4 px-8 rounded-2xl flex items-center justify-center gap-3 shadow-xl hover:shadow-2xl transition-all border-0 disabled:opacity-50"
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
               >
                 <ShoppingBag className="w-6 h-6" />
-                Add {quantity > 1 ? `${quantity}x ` : ''}to Cart
+                {comboSoldOut ? 'Out of stock' : `Add ${selectedQuantity > 1 ? `${selectedQuantity}x ` : ''}to Cart`}
               </motion.button>
             </div>
           </div>

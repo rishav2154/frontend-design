@@ -1,6 +1,6 @@
 // src/components/MetaPixelTracker.tsx
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 
 declare global {
@@ -11,11 +11,13 @@ declare global {
 
 export default function MetaPixelTracker() {
   const location = useLocation();
+  const lastLocation = useRef(location);
 
   useEffect(() => {
-    if (window.fbq) {
-      window.fbq("track", "PageView");
-    }
+    // The HTML initializes and tracks the initial navigation.
+    if (lastLocation.current === location) return;
+    lastLocation.current = location;
+    window.fbq?.("track", "PageView");
   }, [location]);
 
   return null;

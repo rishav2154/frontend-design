@@ -17,6 +17,10 @@ import { ProductCard } from '@/components/products/ProductCard';
 import { useProducts } from '@/hooks/useProducts';
 import { usePhoneCoverCatalog } from '@/hooks/usePhoneCoverCatalog';
 import {
+  getMatchingPhoneModels,
+  phoneCoverSupportsAnyModel,
+} from '@/lib/phoneCoverCatalog';
+import {
   getPopulatedProductCategories,
   getProductCategory,
   normalizeProductCategory,
@@ -33,6 +37,7 @@ import {
 } from '@/components/ui/sheet';
 
 const PRICE_STEP = 10;
+const PAGE_SIZE = 24;
 
 const roundPriceCeiling = (price: number): number =>
   Math.max(PRICE_STEP, Math.ceil(price / PRICE_STEP) * PRICE_STEP);
@@ -43,6 +48,7 @@ const Shop = () => {
   const [showFilters, setShowFilters] = useState(false);
   const [priceRange, setPriceRange] = useState<[number, number] | null>(null);
   const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '');
+  const [page, setPage] = useState({ filters: '', count: PAGE_SIZE });
 
   const categoryParam = searchParams.get('category') || '';
   const selectedCategory = categoryParam
@@ -67,6 +73,16 @@ const Shop = () => {
       (model) => !selectedPhoneBrand || model.brand_id === selectedPhoneBrand,
     ),
     [phoneCatalog, selectedPhoneBrand],
+  );
+  const catalogProductsById = useMemo(
+    () => new Map((phoneCatalog?.products || []).map((product) => [product.id, product])),
+    [phoneCatalog],
+  );
+  const matchingSearchModelIds = useMemo(
+    () => new Set(
+      getMatchingPhoneModels(phoneCatalog, searchQuery).map((model) => model.id),
+    ),
+    [phoneCatalog, searchQuery],
   );
 
   const priceCeiling = useMemo(
@@ -128,17 +144,24 @@ const Shop = () => {
       const matchesPrice =
         product.price >= activePriceRange[0] &&
         product.price <= activePriceRange[1];
-      const matchesSearch =
-        !normalizedSearch ||
+      const matchesProductText =
         product.name.toLocaleLowerCase().includes(normalizedSearch) ||
         product.description.toLocaleLowerCase().includes(normalizedSearch) ||
         product.tags.some((tag) =>
           tag.toLocaleLowerCase().includes(normalizedSearch),
         );
+      const catalogProduct = catalogProductsById.get(product.id);
+      const matchesPhoneModelSearch =
+        product.category === 'phone-cover' &&
+        Boolean(
+          catalogProduct &&
+          phoneCoverSupportsAnyModel(catalogProduct, matchingSearchModelIds),
+        );
+      const matchesSearch =
+        !normalizedSearch || matchesProductText || matchesPhoneModelSearch;
 
       let matchesPhoneCatalog = true;
       if (selectedCategory === 'phone-cover' && phoneCatalog) {
-        const catalogProduct = phoneCatalog.products.find((entry) => entry.id === product.id);
         if (catalogProduct) {
           const supportsAllModels = catalogProduct.supported_model_ids.length === 0;
           const matchesBrand =
@@ -163,6 +186,8 @@ const Shop = () => {
     activePriceRange,
     searchQuery,
     phoneCatalog,
+    catalogProductsById,
+    matchingSearchModelIds,
     phoneBrandModelIds,
     selectedPhoneBrand,
     selectedPhoneModel,
@@ -210,10 +235,16 @@ const Shop = () => {
     ? getProductCategory(selectedCategory).label
     : 'All Products';
 
+  const filters = JSON.stringify([
+    selectedCategory, selectedPhoneBrand, selectedPhoneModel, selectedCoverType,
+    searchQuery.trim(), activePriceRange[0], activePriceRange[1],
+  ]);
+  const visibleCount = page.filters === filters ? page.count : PAGE_SIZE;
+
   const displayProducts = useMemo(
-    () => filteredProducts.map((product) => {
+    () => filteredProducts.slice(0, visibleCount).map((product) => {
       if (product.category !== 'phone-cover' || !phoneCatalog) return product;
-      const catalogProduct = phoneCatalog.products.find((entry) => entry.id === product.id);
+      const catalogProduct = catalogProductsById.get(product.id);
       if (!catalogProduct) return product;
       const selectedModelOption = catalogProduct.models.find(
         (option) => option.model_id === selectedPhoneModel,
@@ -229,7 +260,7 @@ const Shop = () => {
           Math.max(product.stock, ...(modelStocks.length ? modelStocks : [product.stock])),
       };
     }),
-    [filteredProducts, phoneCatalog, selectedPhoneModel],
+    [filteredProducts, visibleCount, phoneCatalog, catalogProductsById, selectedPhoneModel],
   );
 
   const categoryFilter = (
@@ -339,7 +370,7 @@ const Shop = () => {
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
               <Input
                 type="text"
-                placeholder="Search products..."
+                placeholder="Search products or phone models..."
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 className="pl-11 pr-10 h-12 rounded-full text-base bg-muted/50 border-border focus:bg-background"
@@ -398,7 +429,7 @@ const Shop = () => {
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                     <Input
                       type="text"
-                      placeholder="Search products..."
+                      placeholder="Search products or phone models..."
                       value={searchQuery}
                       onChange={(event) => setSearchQuery(event.target.value)}
                       className="pl-9"
@@ -524,6 +555,18 @@ const Shop = () => {
                       ))}
                     </AnimatePresence>
                   </motion.div>
+
+                  {visibleCount < filteredProducts.length && (
+                    <div className="mt-8 text-center">
+                      <button
+                        type="button"
+                        className="btn-luxury"
+                        onClick={() => setPage({ filters, count: visibleCount + PAGE_SIZE })}
+                      >
+                        Show more products
+                      </button>
+                    </div>
+                  )}
 
                   {/* Empty State */}
                   {filteredProducts.length === 0 && (

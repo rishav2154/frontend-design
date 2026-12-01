@@ -118,6 +118,7 @@ const AnimatedRoutes = () => {
           <Route path="/admin" element={withoutPageTransition(<AdminDashboard />)} />
           <Route path="/admin/products" element={withoutPageTransition(<AdminProducts />)} />
           <Route path="/admin/orders" element={withoutPageTransition(<AdminOrders />)} />
+          <Route path="/admin/order" element={<Navigate to="/admin/orders" replace />} />
           <Route path="/admin/coupons" element={withoutPageTransition(<AdminCoupons />)} />
           <Route path="/admin/banners" element={withoutPageTransition(<AdminBanners />)} />
           <Route path="/admin/phone-covers" element={withoutPageTransition(<AdminPhoneCovers />)} />
@@ -133,7 +134,7 @@ const AnimatedRoutes = () => {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider defaultTheme="dark">
+      <ThemeProvider>
         <TooltipProvider>
           <MotionConfig reducedMotion="user">
             <Toaster />

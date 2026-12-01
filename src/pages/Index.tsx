@@ -27,29 +27,31 @@ const Index = () => {
   const giftProducts = products.filter((product) => !isPhoneProduct(product));
 
   return (
-    <div className="home-editorial min-h-dvh bg-background">
+    <div className="home-editorial home-landing">
       <div className="home-atmosphere" aria-hidden="true" />
       <Navbar />
       <CartDrawer />
       <main id="main-content" tabIndex={-1}>
         <HeroSection />
-        <MarqueeBanner />
-        <ShopByCategory />
-        <FeaturedProducts
-          products={phoneProducts}
-          isLoading={isLoading}
-          isError={isError}
-          onRetry={() => void refetch()}
-        />
-        <FeaturesSection />
-        <GiftCollections
-          products={giftProducts}
-          isLoading={isLoading}
-          isError={isError}
-          onRetry={() => void refetch()}
-        />
-        <TestimonialsSection />
-        <CTASection />
+        <div className="home-content">
+          <MarqueeBanner />
+          <ShopByCategory />
+          <FeaturedProducts
+            products={phoneProducts}
+            isLoading={isLoading}
+            isError={isError}
+            onRetry={() => void refetch()}
+          />
+          <FeaturesSection />
+          <GiftCollections
+            products={giftProducts}
+            isLoading={isLoading}
+            isError={isError}
+            onRetry={() => void refetch()}
+          />
+          <TestimonialsSection />
+          <CTASection />
+        </div>
       </main>
       <Footer />
       <WhatsAppHelpFab />

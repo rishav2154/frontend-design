@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { ArrowUpRight, Image as ImageIcon, PenLine, Shield } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import productPhone from '@/assets/product-phone.jpg';
+import productPhone from '@/assets/product-phone.webp';
 import phoneColours from '@/assets/landing/phone-colours.webp';
 import phoneDetail from '@/assets/landing/phone-detail.webp';
 

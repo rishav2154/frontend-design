@@ -83,3 +83,50 @@ export interface PhoneCoverCatalog {
   products: PhoneCoverCatalogProduct[];
 }
 
+const normalizeCatalogSearchText = (value: unknown): string =>
+  String(value ?? '')
+    .normalize('NFKC')
+    .toLocaleLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+export const getMatchingPhoneModels = (
+  catalog: Pick<PhoneCoverCatalog, 'brands' | 'models'> | null | undefined,
+  query: string,
+): PhoneCoverModel[] => {
+  const normalizedQuery = normalizeCatalogSearchText(query);
+  if (!catalog || !normalizedQuery) return [];
+
+  const queryTokens = normalizedQuery.split(' ').filter(Boolean);
+  const compactQuery = normalizedQuery.replace(/\s+/g, '');
+  const brandsById = new Map(catalog.brands.map((brand) => [brand.id, brand]));
+
+  return catalog.models.filter((model) => {
+    const brand = brandsById.get(model.brand_id);
+    const searchableText = normalizeCatalogSearchText([
+      brand?.name,
+      brand?.slug,
+      model.name,
+      model.slug,
+      model.release_year,
+    ].filter(Boolean).join(' '));
+    const compactSearchableText = searchableText.replace(/\s+/g, '');
+
+    return (
+      searchableText.includes(normalizedQuery) ||
+      queryTokens.every((token) => searchableText.includes(token)) ||
+      compactSearchableText.includes(compactQuery)
+    );
+  });
+};
+
+export const phoneCoverSupportsAnyModel = (
+  product: Pick<PhoneCoverCatalogProduct, 'supported_model_ids'>,
+  modelIds: ReadonlySet<string>,
+): boolean =>
+  modelIds.size > 0 &&
+  (
+    product.supported_model_ids.length === 0 ||
+    product.supported_model_ids.some((modelId) => modelIds.has(modelId))
+  );
+

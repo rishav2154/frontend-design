@@ -8,7 +8,7 @@ import { CartDrawer } from '@/components/cart/CartDrawer';
 import { PhoneCoverCustomizer } from '@/components/phone-cover-editor/PhoneCoverCustomizer';
 import { Button } from '@/components/ui/button';
 import { usePhoneCoverCatalog } from '@/hooks/usePhoneCoverCatalog';
-import productPhoneFallback from '@/assets/product-phone.jpg';
+import productPhoneFallback from '@/assets/product-phone.webp';
 
 const ConfigurePhoneCover = () => {
   const [searchParams] = useSearchParams();

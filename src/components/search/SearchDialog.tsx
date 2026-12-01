@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useState, type SyntheticEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { AlertCircle, Search, X, ArrowRight, Sparkles } from 'lucide-react';
+import { AlertCircle, Search, X, ArrowRight, Sparkles, Smartphone } from 'lucide-react';
 import { useProducts } from '@/hooks/useProducts';
+import { usePhoneCoverCatalog } from '@/hooks/usePhoneCoverCatalog';
 import {
   getPopulatedProductCategories,
   productCategoryMatchesSearch,
 } from '@/lib/productTaxonomy';
+import {
+  getMatchingPhoneModels,
+  phoneCoverSupportsAnyModel,
+} from '@/lib/phoneCoverCatalog';
 import {
   Dialog,
   DialogContent,
@@ -31,7 +36,11 @@ export const SearchDialog = ({ open, onOpenChange }: SearchDialogProps) => {
     error,
     refetch,
     isFetching,
-  } = useProducts();
+  } = useProducts(undefined, open);
+  const {
+    data: phoneCatalog,
+    isLoading: isPhoneCatalogLoading,
+  } = usePhoneCoverCatalog(open);
 
   useEffect(() => {
     if (!open) setQuery('');
@@ -45,27 +54,54 @@ export const SearchDialog = ({ open, onOpenChange }: SearchDialogProps) => {
     [products],
   );
 
+  const phoneBrandsById = useMemo(
+    () => new Map((phoneCatalog?.brands || []).map((brand) => [brand.id, brand])),
+    [phoneCatalog],
+  );
+
   const searchResults = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
-    if (!normalizedQuery) return { products: [], categories: [] };
+    if (!normalizedQuery) return { products: [], categories: [], phoneModels: [] };
+
+    const matchingPhoneModels = getMatchingPhoneModels(phoneCatalog, query);
+    const matchingPhoneModelIds = new Set(
+      matchingPhoneModels.map((model) => model.id),
+    );
+    const catalogProductsById = new Map(
+      (phoneCatalog?.products || []).map((product) => [product.id, product]),
+    );
 
     const matchedProducts = products
-      .filter(
-        (product) =>
+      .filter((product) => {
+        const matchesProductText =
           product.name.toLocaleLowerCase().includes(normalizedQuery) ||
           product.description.toLocaleLowerCase().includes(normalizedQuery) ||
           product.tags.some((tag) =>
             tag.toLocaleLowerCase().includes(normalizedQuery),
-          ),
-      )
+          );
+
+        if (matchesProductText || product.category !== 'phone-cover') {
+          return matchesProductText;
+        }
+
+        const catalogProduct = catalogProductsById.get(product.id);
+        return Boolean(
+          catalogProduct &&
+          phoneCoverSupportsAnyModel(catalogProduct, matchingPhoneModelIds),
+        );
+      })
       .slice(0, 5);
 
     const matchedCategories = populatedCategories.filter((category) =>
       productCategoryMatchesSearch(category, normalizedQuery),
     );
 
-    return { products: matchedProducts, categories: matchedCategories };
-  }, [query, products, populatedCategories]);
+    return {
+      products: matchedProducts,
+      categories: matchedCategories,
+      phoneModels: matchingPhoneModels.slice(0, 5),
+    };
+  }, [query, products, populatedCategories, phoneCatalog]);
 
   const handleProductClick = (productId: string) => {
     onOpenChange(false);
@@ -77,6 +113,16 @@ export const SearchDialog = ({ open, onOpenChange }: SearchDialogProps) => {
     navigate(`/shop?category=${encodeURIComponent(categoryId)}`);
   };
 
+  const handlePhoneModelClick = (modelId: string, brandId: string) => {
+    onOpenChange(false);
+    const params = new URLSearchParams({
+      category: 'phone-cover',
+      brand: brandId,
+      model: modelId,
+    });
+    navigate(`/shop?${params.toString()}`);
+  };
+
   const handleImageError = (event: SyntheticEvent<HTMLImageElement>) => {
     const image = event.currentTarget;
     image.onerror = null;
@@ -85,7 +131,8 @@ export const SearchDialog = ({ open, onOpenChange }: SearchDialogProps) => {
 
   const hasResults =
     searchResults.products.length > 0 ||
-    searchResults.categories.length > 0;
+    searchResults.categories.length > 0 ||
+    searchResults.phoneModels.length > 0;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -102,8 +149,8 @@ export const SearchDialog = ({ open, onOpenChange }: SearchDialogProps) => {
             type="text"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            aria-label="Search products and categories"
-            placeholder="Search products, categories..."
+            aria-label="Search products, categories, and phone models"
+            placeholder="Search products, categories, phone models..."
             className="min-w-0 flex-1 border-none bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-lg"
             autoFocus
           />
@@ -133,7 +180,7 @@ export const SearchDialog = ({ open, onOpenChange }: SearchDialogProps) => {
                 Start typing to search...
               </p>
             </motion.div>
-          ) : isLoading ? (
+          ) : isLoading || isPhoneCatalogLoading ? (
             <div className="text-center py-12 text-muted-foreground">
               Loading...
             </div>
@@ -212,6 +259,39 @@ export const SearchDialog = ({ open, onOpenChange }: SearchDialogProps) => {
                         <ArrowRight className="w-4 h-4 text-muted-foreground" />
                       </button>
                     ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Phone Models */}
+              {searchResults.phoneModels.length > 0 && (
+                <div>
+                  <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3">
+                    Phone Models
+                  </h3>
+                  <div className="space-y-1">
+                    {searchResults.phoneModels.map((model) => {
+                      const brand = phoneBrandsById.get(model.brand_id);
+                      return (
+                        <button
+                          type="button"
+                          key={model.id}
+                          onClick={() => handlePhoneModelClick(model.id, model.brand_id)}
+                          className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-muted transition-colors text-left"
+                        >
+                          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-muted">
+                            <Smartphone className="h-5 w-5 text-accent" />
+                          </span>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium line-clamp-1">{model.name}</p>
+                            <p className="text-sm text-muted-foreground line-clamp-1">
+                              {brand?.name || 'Phone model'} · View compatible covers
+                            </p>
+                          </div>
+                          <ArrowRight className="w-4 h-4 text-muted-foreground" />
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}

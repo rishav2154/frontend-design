@@ -70,6 +70,7 @@ export const endpoints = {
 
   /* ---------------- ADMIN ---------------- */
   admin: {
+    productPhotoUpload: "/api/admin/upload",
     login: "/api/admin/login",
     logout: "/api/admin/logout",
     dashboard: "/api/admin/dashboard",
@@ -118,6 +119,8 @@ export const endpoints = {
   products: {
     list: "/api/products",
     detail: (id: string) => `/api/products/${id}`,
+    responsiveList: "/api/products?media=responsive",
+    responsiveDetail: (id: string) => `/api/products/${encodeURIComponent(id)}?media=responsive`,
     reviews: (id: string) => `/api/products/${id}/reviews`,
   },
 
