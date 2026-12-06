@@ -31,12 +31,13 @@ import { apiFetch, apiUpload, endpoints } from '@/lib/api';
 import { normalizeCatalogImageUrl } from '@/lib/media';
 import { normalizeProductCategory } from '@/lib/productTaxonomy';
 import type { ComboItem } from '@/hooks/useProducts';
-import type {
-  PhoneCoverBrand,
-  PhoneCoverCatalogProduct,
-  PhoneCoverModel,
-  PhoneCoverProductModel,
-  PhoneCoverType,
+import {
+  updatePhoneModelSelection,
+  type PhoneCoverBrand,
+  type PhoneCoverCatalogProduct,
+  type PhoneCoverModel,
+  type PhoneCoverProductModel,
+  type PhoneCoverType,
 } from '@/lib/phoneCoverCatalog';
 
 interface Product {
@@ -228,7 +229,7 @@ const AdminProducts = () => {
         formData.append('image', file);
 
         try {
-          const res = await apiUpload<{ imageUrl?: string }>(endpoints.admin.productPhotoUpload, formData);
+          const res = await apiUpload<{ imageUrl?: string }>(endpoints.admin.catalogPhotoUpload, formData);
           if (typeof res.imageUrl === 'string' && res.imageUrl.trim()) {
             uploadedUrls.push(normalizeCatalogImageUrl(res.imageUrl.trim()));
           } else {
@@ -298,16 +299,7 @@ const AdminProducts = () => {
   };
 
   const setPhoneModelsSelected = (modelIds: string[], selected: boolean) => {
-    setPhoneModelOptions((current) => {
-      const targetIds = new Set(modelIds);
-      if (!selected) {
-        return current.filter((option) => !targetIds.has(option.model_id));
-      }
-
-      current.forEach((option) => targetIds.delete(option.model_id));
-      const addedOptions = Array.from(targetIds, (modelId) => ({ model_id: modelId }));
-      return [...current, ...addedOptions];
-    });
+    setPhoneModelOptions((current) => updatePhoneModelSelection(current, modelIds, selected));
   };
 
   const updatePhoneModelOption = (

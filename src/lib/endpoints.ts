@@ -70,7 +70,7 @@ export const endpoints = {
 
   /* ---------------- ADMIN ---------------- */
   admin: {
-    productPhotoUpload: "/api/admin/upload",
+    catalogPhotoUpload: "/api/admin/upload",
     login: "/api/admin/login",
     logout: "/api/admin/logout",
     dashboard: "/api/admin/dashboard",
@@ -132,6 +132,7 @@ export const endpoints = {
   /* ---------------- COUPONS ---------------- */
   coupons: {
     apply: "/api/coupons/apply",
+    suggestions: (subtotal: number) => `/api/coupons/suggestions?subtotal=${encodeURIComponent(subtotal)}`,
     validate: (code: string) => `/coupons/validate/${code}`,
   },
 

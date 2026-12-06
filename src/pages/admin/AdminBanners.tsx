@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { AdminLayout } from '@/components/admin/AdminLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -20,7 +20,8 @@ import {
   Loader2, Plus, Pencil, Trash2, Megaphone,
   Eye, MousePointerClick, Copy as CopyIcon, X,
 } from 'lucide-react';
-import { apiFetch, endpoints } from '@/lib/api';
+import { apiFetch, apiUpload, endpoints } from '@/lib/api';
+import { normalizeCatalogImageUrl } from '@/lib/media';
 
 interface BannerStats {
   views: number;
@@ -70,6 +71,9 @@ const emptyForm = {
 
 type FormState = typeof emptyForm;
 
+const bannerPhotoTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
+const maxBannerPhotoBytes = 10 * 1024 * 1024;
+
 const AdminBanners = () => {
   const { toast } = useToast();
 
@@ -83,6 +87,13 @@ const AdminBanners = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Banner | null>(null);
   const [formData, setFormData] = useState<FormState>(emptyForm);
+  const [photo, setPhoto] = useState<{ file: File; previewUrl: string } | null>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const imagePreview = photo?.previewUrl ?? normalizeCatalogImageUrl(formData.image_url);
+
+  useEffect(() => {
+    if (photo) return () => URL.revokeObjectURL(photo.previewUrl);
+  }, [photo]);
 
   /* ================= FETCH ================= */
 
@@ -129,7 +140,15 @@ const AdminBanners = () => {
 
   /* ================= FORM ================= */
 
-  const resetForm = () => setFormData(emptyForm);
+  const clearPhotoSelection = () => {
+    setPhoto(null);
+    if (photoInput.current) photoInput.current.value = '';
+  };
+
+  const resetForm = () => {
+    clearPhotoSelection();
+    setFormData(emptyForm);
+  };
 
   const toFormState = (b: Banner): FormState => ({
     title: b.title,
@@ -148,17 +167,56 @@ const AdminBanners = () => {
   });
 
   const handleEdit = (banner: Banner) => {
+    clearPhotoSelection();
     setEditing(banner);
     setFormData(toFormState(banner));
     setDialogOpen(true);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handlePhotoChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!file.size || file.size > maxBannerPhotoBytes || (file.type && !bannerPhotoTypes.includes(file.type))) {
+      input.value = '';
+      toast({
+        title: 'Choose a valid banner photo',
+        description: 'Use a JPG, PNG, WebP, GIF or AVIF photo up to 10 MB.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    setPhoto({ file, previewUrl: URL.createObjectURL(file) });
+  };
+
+  const handleRemovePhoto = () => {
+    if (photo) {
+      clearPhotoSelection();
+    } else {
+      setFormData((current) => ({ ...current, image_url: '' }));
+    }
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (saving) return;
     setSaving(true);
     try {
+      let imageUrl = formData.image_url;
+      if (photo) {
+        const upload = new FormData();
+        upload.append('image', photo.file);
+        const { imageUrl: uploadedUrl } = await apiUpload<{ imageUrl: string }>(endpoints.admin.catalogPhotoUpload, upload);
+        if (typeof uploadedUrl !== 'string' || !uploadedUrl.trim()) throw new Error('The upload returned no photo URL');
+        imageUrl = normalizeCatalogImageUrl(uploadedUrl.trim());
+        // Keep the uploaded photo available if saving the banner needs to be retried.
+        setFormData((current) => ({ ...current, image_url: imageUrl }));
+        clearPhotoSelection();
+      }
+
       const payload = {
         ...formData,
+        image_url: imageUrl || null,
         starts_at: formData.starts_at || null,
         ends_at: formData.ends_at || null,
       };
@@ -182,8 +240,12 @@ const AdminBanners = () => {
       setEditing(null);
       resetForm();
       fetchBanners();
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } catch (error) {
+      toast({
+        title: 'Could not save banner',
+        description: error instanceof Error ? error.message : undefined,
+        variant: 'destructive',
+      });
     } finally {
       setSaving(false);
     }
@@ -215,6 +277,9 @@ const AdminBanners = () => {
 
   /* ================= UI ================= */
 
+  let submitLabel = editing ? 'Update Banner' : 'Create Banner';
+  if (saving) submitLabel = photo ? 'Uploading photo…' : 'Saving banner…';
+
   return (
     <AdminLayout>
       <div className="space-y-6">
@@ -231,6 +296,7 @@ const AdminBanners = () => {
           <Dialog
             open={dialogOpen}
             onOpenChange={(open) => {
+              if (saving) return;
               setDialogOpen(open);
               if (!open) {
                 setEditing(null);
@@ -252,182 +318,197 @@ const AdminBanners = () => {
                 </DialogTitle>
               </DialogHeader>
 
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="banner-title">Title</Label>
-                  <Input
-                    id="banner-title"
-                    placeholder="e.g. Monsoon Sale"
-                    value={formData.title}
-                    onChange={(e) =>
-                      setFormData({ ...formData, title: e.target.value })
-                    }
-                    required
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="banner-description">Description</Label>
-                  <Textarea
-                    id="banner-description"
-                    placeholder="Banner content shown to users"
-                    value={formData.description}
-                    onChange={(e) =>
-                      setFormData({ ...formData, description: e.target.value })
-                    }
-                    rows={3}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="banner-image">Image URL</Label>
-                  <Input
-                    id="banner-image"
-                    placeholder="https://..."
-                    value={formData.image_url}
-                    onChange={(e) =>
-                      setFormData({ ...formData, image_url: e.target.value })
-                    }
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <form onSubmit={handleSubmit} aria-busy={saving}>
+                <fieldset disabled={saving} className="min-w-0 space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="banner-coupon">Coupon code</Label>
+                    <Label htmlFor="banner-title">Title</Label>
                     <Input
-                      id="banner-coupon"
-                      placeholder="e.g. SAVE20"
-                      value={formData.coupon_code}
+                      id="banner-title"
+                      placeholder="e.g. Monsoon Sale"
+                      value={formData.title}
                       onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          coupon_code: e.target.value.toUpperCase(),
-                        })
+                        setFormData({ ...formData, title: e.target.value })
                       }
+                      required
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="banner-priority">
-                      Priority (higher shows first)
-                    </Label>
-                    <Input
-                      id="banner-priority"
-                      type="number"
-                      value={formData.priority}
+                    <Label htmlFor="banner-description">Description</Label>
+                    <Textarea
+                      id="banner-description"
+                      placeholder="Banner content shown to users"
+                      value={formData.description}
                       onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          priority: Number(e.target.value),
-                        })
+                        setFormData({ ...formData, description: e.target.value })
                       }
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="banner-cta-text">CTA text</Label>
-                    <Input
-                      id="banner-cta-text"
-                      placeholder="e.g. Shop now"
-                      value={formData.cta_text}
-                      onChange={(e) =>
-                        setFormData({ ...formData, cta_text: e.target.value })
-                      }
+                      rows={3}
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="banner-cta-link">CTA link</Label>
+                    <Label htmlFor="banner-image">Banner photo</Label>
                     <Input
-                      id="banner-cta-link"
-                      placeholder="e.g. /shop"
-                      value={formData.cta_link}
-                      onChange={(e) =>
-                        setFormData({ ...formData, cta_link: e.target.value })
-                      }
+                      id="banner-image"
+                      ref={photoInput}
+                      type="file"
+                      accept={bannerPhotoTypes.join(',')}
+                      aria-describedby="banner-photo-formats"
+                      onChange={handlePhotoChange}
                     />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  {(
-                    [
-                      ['bg_color', 'Background'],
-                      ['text_color', 'Text'],
-                      ['accent_color', 'Accent'],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <div className="space-y-2" key={key}>
-                      <Label htmlFor={`banner-${key}`}>{label} color</Label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          id={`banner-${key}`}
-                          type="color"
-                          value={formData[key]}
-                          onChange={(e) =>
-                            setFormData({ ...formData, [key]: e.target.value })
-                          }
-                          className="h-10 w-12 rounded border border-border bg-transparent cursor-pointer"
-                        />
-                        <Input
-                          value={formData[key]}
-                          onChange={(e) =>
-                            setFormData({ ...formData, [key]: e.target.value })
-                          }
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="banner-starts">Starts at</Label>
-                    <Input
-                      id="banner-starts"
-                      type="datetime-local"
-                      value={formData.starts_at}
-                      onChange={(e) =>
-                        setFormData({ ...formData, starts_at: e.target.value })
-                      }
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="banner-ends">Ends at</Label>
-                    <Input
-                      id="banner-ends"
-                      type="datetime-local"
-                      value={formData.ends_at}
-                      onChange={(e) =>
-                        setFormData({ ...formData, ends_at: e.target.value })
-                      }
-                    />
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-3 rounded-lg border border-border p-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0">
-                    <Label htmlFor="banner-active">Active (published)</Label>
-                    <p className="text-xs text-muted-foreground">
-                      Visible to users while active and within schedule
+                    <p id="banner-photo-formats" className="text-xs text-muted-foreground">
+                      JPG, PNG, WebP, GIF or AVIF up to 10 MB. The photo uploads when you save.
                     </p>
+                    {imagePreview && (
+                      <div className="space-y-2">
+                        <div className="overflow-hidden rounded-lg border bg-muted/40">
+                          <img src={imagePreview} alt="Banner photo preview" className="mx-auto max-h-48 w-full object-contain" />
+                        </div>
+                        <Button type="button" variant="outline" size="sm" onClick={handleRemovePhoto}>
+                          {photo && formData.image_url ? 'Undo replacement' : 'Remove photo'}
+                        </Button>
+                      </div>
+                    )}
                   </div>
-                  <Switch
-                    id="banner-active"
-                    checked={formData.is_active}
-                    onCheckedChange={(v) =>
-                      setFormData({ ...formData, is_active: v })
-                    }
-                  />
-                </div>
 
-                <Button type="submit" className="w-full" disabled={saving}>
-                  {saving && <Loader2 className="mr-2 w-4 h-4 animate-spin" />}
-                  {editing ? 'Update Banner' : 'Create Banner'}
-                </Button>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="banner-coupon">Coupon code</Label>
+                      <Input
+                        id="banner-coupon"
+                        placeholder="e.g. SAVE20"
+                        value={formData.coupon_code}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            coupon_code: e.target.value.toUpperCase(),
+                          })
+                        }
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="banner-priority">
+                        Priority (higher shows first)
+                      </Label>
+                      <Input
+                        id="banner-priority"
+                        type="number"
+                        value={formData.priority}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            priority: Number(e.target.value),
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="banner-cta-text">CTA text</Label>
+                      <Input
+                        id="banner-cta-text"
+                        placeholder="e.g. Shop now"
+                        value={formData.cta_text}
+                        onChange={(e) =>
+                          setFormData({ ...formData, cta_text: e.target.value })
+                        }
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="banner-cta-link">CTA link</Label>
+                      <Input
+                        id="banner-cta-link"
+                        placeholder="e.g. /shop"
+                        value={formData.cta_link}
+                        onChange={(e) =>
+                          setFormData({ ...formData, cta_link: e.target.value })
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    {(
+                      [
+                        ['bg_color', 'Background'],
+                        ['text_color', 'Text'],
+                        ['accent_color', 'Accent'],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <div className="space-y-2" key={key}>
+                        <Label htmlFor={`banner-${key}`}>{label} color</Label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            id={`banner-${key}`}
+                            type="color"
+                            value={formData[key]}
+                            onChange={(e) =>
+                              setFormData({ ...formData, [key]: e.target.value })
+                            }
+                            className="h-10 w-12 rounded border border-border bg-transparent cursor-pointer"
+                          />
+                          <Input
+                            value={formData[key]}
+                            onChange={(e) =>
+                              setFormData({ ...formData, [key]: e.target.value })
+                            }
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="banner-starts">Starts at</Label>
+                      <Input
+                        id="banner-starts"
+                        type="datetime-local"
+                        value={formData.starts_at}
+                        onChange={(e) =>
+                          setFormData({ ...formData, starts_at: e.target.value })
+                        }
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="banner-ends">Ends at</Label>
+                      <Input
+                        id="banner-ends"
+                        type="datetime-local"
+                        value={formData.ends_at}
+                        onChange={(e) =>
+                          setFormData({ ...formData, ends_at: e.target.value })
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-3 rounded-lg border border-border p-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <Label htmlFor="banner-active">Active (published)</Label>
+                      <p className="text-xs text-muted-foreground">
+                        Visible to users while active and within schedule
+                      </p>
+                    </div>
+                    <Switch
+                      id="banner-active"
+                      checked={formData.is_active}
+                      onCheckedChange={(v) =>
+                        setFormData({ ...formData, is_active: v })
+                      }
+                    />
+                  </div>
+
+                  <Button type="submit" className="w-full">
+                    {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
+                    {submitLabel}
+                  </Button>
+                </fieldset>
               </form>
             </DialogContent>
           </Dialog>

@@ -25,7 +25,7 @@ const categoryImages: Record<string, string> = {
 };
 
 const Cart = () => {
-  const { items, removeItem, updateQuantity, getTotalPrice, clearCart, appliedCoupon, appliedCoupons, getDiscount } = useCartStore();
+  const { items, removeItem, updateQuantity, getTotalPrice, clearCart, getEligibleCoupons, getDiscount } = useCartStore();
 
   const getItemImage = (item: typeof items[0]) => {
     if (item.image && item.image !== '/placeholder.svg') {
@@ -42,11 +42,7 @@ const Cart = () => {
   const subtotal = getTotalPrice();
   const discount = getDiscount();
   const discountedSubtotal = subtotal - discount;
-  const activeCoupons = appliedCoupons.length
-    ? appliedCoupons
-    : appliedCoupon
-      ? [appliedCoupon]
-      : [];
+  const activeCoupons = getEligibleCoupons();
   const shipping = activeCoupons.some((coupon) => coupon.discountType === 'free_shipping') || subtotal > 500 ? 0 : 50;
   const gst = discountedSubtotal * 0.08;
   const total = discountedSubtotal + shipping + gst;

@@ -20,13 +20,15 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { ExternalLink, Layers, Loader2, Package, Pencil, Plus, Settings2, Trash2 } from 'lucide-react';
+import { ExternalLink, Layers, Loader2, Package, Pencil, Plus, Search, Settings2, Trash2 } from 'lucide-react';
 import { apiFetch, endpoints } from '@/lib/api';
 import { normalizeCatalogImageUrl } from '@/lib/media';
-import type {
-  PhoneCoverCatalogProduct,
-  PhoneCoverPageSettings,
-  PhoneCoverProductModel,
+import {
+  getMatchingPhoneModels,
+  updatePhoneModelSelection,
+  type PhoneCoverCatalogProduct,
+  type PhoneCoverPageSettings,
+  type PhoneCoverProductModel,
 } from '@/lib/phoneCoverCatalog';
 
 interface Brand {
@@ -93,6 +95,7 @@ const AdminPhoneCovers = () => {
   const [brandSortOrder, setBrandSortOrder] = useState('0');
 
   /* ---- Model form ---- */
+  const [modelSearch, setModelSearch] = useState('');
   const [modelDialog, setModelDialog] = useState(false);
   const [editingModel, setEditingModel] = useState<Model | null>(null);
   const [modelName, setModelName] = useState('');
@@ -126,6 +129,14 @@ const AdminPhoneCovers = () => {
   const [productFeatured, setProductFeatured] = useState(false);
   const [productRequiresImage, setProductRequiresImage] = useState(true);
   const [productSortOrder, setProductSortOrder] = useState('0');
+
+  const visibleModels: Model[] = modelSearch ? getMatchingPhoneModels({ brands, models }, modelSearch) : models;
+  const modelEmptyMessage = models.length ? 'No models match your search.' : 'No models yet.';
+  const compatibleModelGroups = brands
+    .map((brand) => ({ brand, brandModels: models.filter((model) => model.brand_id === brand.id) }))
+    .filter(({ brandModels }) => brandModels.length > 0);
+  const compatibleModelIds = compatibleModelGroups.flatMap(({ brandModels }) => brandModels.map((model) => model.id));
+  const productOptionsById = new Map(productModelOptions.map((option) => [option.model_id, option]));
 
   const loadAll = async () => {
     try {
@@ -228,6 +239,12 @@ const AdminPhoneCovers = () => {
   };
 
   /* ================= MODELS ================= */
+
+  const searchModels = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const query = new FormData(event.currentTarget).get('query');
+    setModelSearch(typeof query === 'string' ? query.trim() : '');
+  };
 
   const openCreateModel = () => {
     setEditingModel(null);
@@ -433,14 +450,8 @@ const AdminPhoneCovers = () => {
     setProductDialog(true);
   };
 
-  const toggleProductModel = (modelId: string, checked: boolean) => {
-    setProductModelOptions((current) =>
-      checked
-        ? current.some((option) => option.model_id === modelId)
-          ? current
-          : [...current, { model_id: modelId }]
-        : current.filter((option) => option.model_id !== modelId),
-    );
+  const setProductModelsSelected = (modelIds: string[], selected: boolean) => {
+    setProductModelOptions((current) => updatePhoneModelSelection(current, modelIds, selected));
   };
 
   const updateProductModelOption = (
@@ -697,6 +708,23 @@ const AdminPhoneCovers = () => {
                       Create a brand first before adding models.
                     </p>
                   )}
+                  <form role="search" aria-label="Phone models" onSubmit={searchModels} className="mb-4 flex items-center gap-2 sm:max-w-md">
+                    <Input
+                      type="search"
+                      name="query"
+                      aria-label="Search phone models"
+                      placeholder="Search by model or brand"
+                      defaultValue={modelSearch}
+                      onChange={(event) => {
+                        if (event.currentTarget.value.trim() === '') setModelSearch('');
+                      }}
+                      className="min-w-0 flex-1"
+                    />
+                    <Button type="submit" variant="outline" className="shrink-0">
+                      <Search className="mr-2 h-4 w-4" aria-hidden="true" />
+                      Search
+                    </Button>
+                  </form>
                   <div className="hidden md:block">
                     <Table>
                     <TableHeader>
@@ -707,7 +735,7 @@ const AdminPhoneCovers = () => {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {models.map((model) => (
+                      {visibleModels.map((model) => (
                         <TableRow key={model.id}>
                           <TableCell className="font-medium">{model.name}</TableCell>
                           <TableCell>{model.brand_name || '-'}</TableCell>
@@ -729,10 +757,10 @@ const AdminPhoneCovers = () => {
                           </TableCell>
                         </TableRow>
                       ))}
-                      {models.length === 0 && (
+                      {visibleModels.length === 0 && (
                         <TableRow>
                           <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
-                            No models yet.
+                            {modelEmptyMessage}
                           </TableCell>
                         </TableRow>
                       )}
@@ -741,7 +769,7 @@ const AdminPhoneCovers = () => {
                   </div>
 
                   <div className="space-y-3 md:hidden">
-                    {models.map((model) => (
+                    {visibleModels.map((model) => (
                       <article key={model.id} className="rounded-xl border p-4 shadow-sm">
                         <div className="min-w-0">
                           <h3 className="break-words font-semibold">{model.name}</h3>
@@ -775,8 +803,8 @@ const AdminPhoneCovers = () => {
                         </div>
                       </article>
                     ))}
-                    {models.length === 0 && (
-                      <p className="py-8 text-center text-muted-foreground">No models yet.</p>
+                    {visibleModels.length === 0 && (
+                      <p className="py-8 text-center text-muted-foreground">{modelEmptyMessage}</p>
                     )}
                   </div>
                 </CardContent>
@@ -992,69 +1020,78 @@ const AdminPhoneCovers = () => {
             </div>
 
             <div>
-              <div className="mb-3 flex items-center justify-between gap-3">
+              <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <Label>Compatible phone models</Label>
                   <p className="text-xs text-muted-foreground">Leave all unchecked to make this product available for every model.</p>
                 </div>
-                {productModelOptions.length > 0 && (
-                  <Button variant="ghost" size="sm" onClick={() => setProductModelOptions([])}>Clear all</Button>
-                )}
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setProductModelsSelected(compatibleModelIds, true)}
+                    disabled={saving || compatibleModelIds.every((id) => productOptionsById.has(id))}
+                  >
+                    Select all
+                  </Button>
+                  {productModelOptions.length > 0 && (
+                    <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => setProductModelOptions([])}>
+                      Clear all
+                    </Button>
+                  )}
+                </div>
               </div>
               <div className="max-h-72 space-y-4 overflow-y-auto rounded-xl border p-3">
-                {brands.map((brand) => {
-                  const brandModels = models.filter((model) => model.brand_id === brand.id);
-                  if (!brandModels.length) return null;
-                  return (
-                    <div key={brand.id}>
-                      <p className="mb-2 text-sm font-semibold">{brand.name}</p>
-                      <div className="space-y-2">
-                        {brandModels.map((model) => {
-                          const option = productModelOptions.find((entry) => entry.model_id === model.id);
-                          return (
-                            <div key={model.id} className="rounded-lg border p-3 hover:bg-muted/30">
-                              <label className="flex cursor-pointer items-center gap-3">
-                                <Checkbox
-                                  checked={Boolean(option)}
-                                  onCheckedChange={(checked) => toggleProductModel(model.id, checked === true)}
+                {compatibleModelGroups.map(({ brand, brandModels }) => (
+                  <div key={brand.id}>
+                    <p className="mb-2 text-sm font-semibold">{brand.name}</p>
+                    <div className="space-y-2">
+                      {brandModels.map((model) => {
+                        const option = productOptionsById.get(model.id);
+                        return (
+                          <div key={model.id} className="rounded-lg border p-3 hover:bg-muted/30">
+                            <label className="flex cursor-pointer items-center gap-3">
+                              <Checkbox
+                                checked={Boolean(option)}
+                                onCheckedChange={(checked) => setProductModelsSelected([model.id], checked === true)}
+                              />
+                              <span className="text-sm font-medium">{model.name}</span>
+                            </label>
+                            {option && (
+                              <div className="mt-3 grid gap-2 pl-7 sm:grid-cols-3">
+                                <Input
+                                  aria-label={`${model.name} SKU`}
+                                  placeholder="SKU (optional)"
+                                  value={option.sku || ''}
+                                  onChange={(event) => updateProductModelOption(model.id, 'sku', event.target.value)}
                                 />
-                                <span className="text-sm font-medium">{model.name}</span>
-                              </label>
-                              {option && (
-                                <div className="mt-3 grid gap-2 pl-7 sm:grid-cols-3">
-                                  <Input
-                                    aria-label={`${model.name} SKU`}
-                                    placeholder="SKU (optional)"
-                                    value={option.sku || ''}
-                                    onChange={(event) => updateProductModelOption(model.id, 'sku', event.target.value)}
-                                  />
-                                  <Input
-                                    aria-label={`${model.name} price override`}
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    placeholder="Price override"
-                                    value={option.price_override ?? ''}
-                                    onChange={(event) => updateProductModelOption(model.id, 'price_override', event.target.value)}
-                                  />
-                                  <Input
-                                    aria-label={`${model.name} stock override`}
-                                    type="number"
-                                    min="0"
-                                    placeholder="Stock override"
-                                    value={option.stock_override ?? ''}
-                                    onChange={(event) => updateProductModelOption(model.id, 'stock_override', event.target.value)}
-                                  />
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
+                                <Input
+                                  aria-label={`${model.name} price override`}
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  placeholder="Price override"
+                                  value={option.price_override ?? ''}
+                                  onChange={(event) => updateProductModelOption(model.id, 'price_override', event.target.value)}
+                                />
+                                <Input
+                                  aria-label={`${model.name} stock override`}
+                                  type="number"
+                                  min="0"
+                                  placeholder="Stock override"
+                                  value={option.stock_override ?? ''}
+                                  onChange={(event) => updateProductModelOption(model.id, 'stock_override', event.target.value)}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
-                  );
-                })}
-                {models.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">Create phone models first.</p>}
+                  </div>
+                ))}
+                {compatibleModelIds.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">Create phone models first.</p>}
               </div>
             </div>
 

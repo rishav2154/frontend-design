@@ -29,6 +29,7 @@ export interface AppliedCoupon {
   discountType: "percentage" | "fixed" | "free_shipping";
   discountValue: number;
   maxDiscount?: number;
+  minOrderAmount?: number;
   description?: string;
 }
 
@@ -49,11 +50,31 @@ interface CartStore {
 
   getTotalItems: () => number;
   getTotalPrice: () => number;
+  getAppliedCoupons: () => AppliedCoupon[];
+  getEligibleCoupons: () => AppliedCoupon[];
   getDiscount: () => number;
   getFinalPrice: () => number;
 
   applyCoupon: (coupon: AppliedCoupon) => void;
   removeCoupon: (code?: string) => void;
+}
+
+function currentCoupons({ appliedCoupons, appliedCoupon }: Pick<CartStore, "appliedCoupons" | "appliedCoupon">) {
+  if (appliedCoupons.length) return appliedCoupons;
+  return appliedCoupon ? [appliedCoupon] : [];
+}
+
+export function meetsCouponMinimum(coupon: AppliedCoupon, subtotal: number) {
+  return Number(subtotal.toFixed(2)) >= (coupon.minOrderAmount ?? 0);
+}
+
+export function getCouponDiscount(coupon: AppliedCoupon, subtotal: number) {
+  if (coupon.discountType === "free_shipping") return 0;
+  const amount = coupon.discountType === "percentage"
+    ? (subtotal * coupon.discountValue) / 100
+    : coupon.discountValue;
+  const cap = Number(coupon.maxDiscount);
+  return cap > 0 ? Math.min(amount, cap, subtotal) : Math.min(amount, subtotal);
 }
 
 export const useCartStore = create<CartStore>()(
@@ -105,13 +126,16 @@ export const useCartStore = create<CartStore>()(
       getTotalPrice: () =>
         get().items.reduce((t, i) => t + i.price * i.quantity, 0),
 
+      getAppliedCoupons: () => currentCoupons(get()),
+
+      getEligibleCoupons: () => {
+        const { getAppliedCoupons, getTotalPrice } = get();
+        const subtotal = getTotalPrice();
+        return getAppliedCoupons().filter((coupon) => meetsCouponMinimum(coupon, subtotal));
+      },
+
       applyCoupon: (coupon) => set((state) => {
-        const current = state.appliedCoupons.length
-          ? state.appliedCoupons
-          : state.appliedCoupon
-            ? [state.appliedCoupon]
-            : [];
-        const withoutDuplicate = current.filter(
+        const withoutDuplicate = currentCoupons(state).filter(
           (entry) => entry.code.toLocaleUpperCase() !== coupon.code.toLocaleUpperCase(),
         );
         const appliedCoupons = [...withoutDuplicate, coupon].slice(0, 5);
@@ -119,36 +143,17 @@ export const useCartStore = create<CartStore>()(
       }),
       removeCoupon: (code) => set((state) => {
         if (!code) return { appliedCoupon: null, appliedCoupons: [] };
-        const current = state.appliedCoupons.length
-          ? state.appliedCoupons
-          : state.appliedCoupon
-            ? [state.appliedCoupon]
-            : [];
-        const appliedCoupons = current.filter(
+        const appliedCoupons = currentCoupons(state).filter(
           (entry) => entry.code.toLocaleUpperCase() !== code.toLocaleUpperCase(),
         );
         return { appliedCoupons, appliedCoupon: appliedCoupons[0] || null };
       }),
 
       getDiscount: () => {
-        const { appliedCoupon, appliedCoupons, getTotalPrice } = get();
-        const coupons = appliedCoupons.length
-          ? appliedCoupons
-          : appliedCoupon
-            ? [appliedCoupon]
-            : [];
-        const subtotal = getTotalPrice();
-        const discount = coupons.reduce((total, coupon) => {
-          if (coupon.discountType === "percentage") {
-            const amount = (subtotal * coupon.discountValue) / 100;
-            return total + (coupon.maxDiscount ? Math.min(amount, coupon.maxDiscount) : amount);
-          }
-          if (coupon.discountType === "fixed") {
-            return total + coupon.discountValue;
-          }
-          return total;
-        }, 0);
-        return Math.min(discount, subtotal);
+        const { getEligibleCoupons, getTotalPrice } = get();
+        const subtotal = Number(getTotalPrice().toFixed(2));
+        const discount = getEligibleCoupons().reduce((total, coupon) => total + getCouponDiscount(coupon, subtotal), 0);
+        return Number(Math.min(discount, subtotal).toFixed(2));
       },
 
       getFinalPrice: () => {

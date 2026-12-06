@@ -32,8 +32,7 @@ const Checkout = () => {
     getTotalPrice,
     getDiscount,
     clearCart,
-    appliedCoupon,
-    appliedCoupons,
+    getEligibleCoupons,
   } = useCartStore();
 
 
@@ -120,11 +119,7 @@ const Checkout = () => {
 
   const discount = getDiscount();
   const discountedSubtotal = subtotal - discount;
-  const activeCoupons = appliedCoupons.length
-    ? appliedCoupons
-    : appliedCoupon
-      ? [appliedCoupon]
-      : [];
+  const activeCoupons = getEligibleCoupons();
   const shipping = activeCoupons.some((coupon) => coupon.discountType === "free_shipping") || subtotal > 500 ? 0 : 50;
   const gst = discountedSubtotal * 0.08;
   const total = discountedSubtotal + shipping + gst;
@@ -797,7 +792,7 @@ const Checkout = () => {
 
               <RadioGroup
                 value={paymentMethod}
-                onValueChange={setPaymentMethod}
+                onValueChange={(value: typeof paymentMethod) => setPaymentMethod(value)}
                 className="space-y-3"
               >
 
@@ -908,7 +903,7 @@ ${paymentMethod === "cod"
 
               <div className="mb-5 rounded-xl border border-border bg-muted/20 p-3">
                 <p className="mb-2 text-sm font-medium">Have a coupon?</p>
-                <CouponInput />
+                <CouponInput showSuggestions />
               </div>
 
 

@@ -120,6 +120,19 @@ export const getMatchingPhoneModels = (
   });
 };
 
+export const updatePhoneModelSelection = (
+  options: PhoneCoverProductModel[],
+  modelIds: string[],
+  selected: boolean,
+): PhoneCoverProductModel[] => {
+  const targetIds = new Set(modelIds);
+  if (!selected) return options.filter((option) => !targetIds.has(option.model_id));
+
+  options.forEach((option) => targetIds.delete(option.model_id));
+  if (targetIds.size === 0) return options;
+  return [...options, ...Array.from(targetIds, (modelId) => ({ model_id: modelId }))];
+};
+
 export const phoneCoverSupportsAnyModel = (
   product: Pick<PhoneCoverCatalogProduct, 'supported_model_ids'>,
   modelIds: ReadonlySet<string>,

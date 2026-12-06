@@ -21,18 +21,13 @@ export default function CartDrawerContent() {
     updateQuantity,
     getTotalPrice,
     getDiscount,
-    appliedCoupon,
-    appliedCoupons,
+    getEligibleCoupons,
   } = useCartStore();
 
   const safePrice = (price: unknown) => Number(price) || 0;
   const subtotal = safePrice(getTotalPrice());
   const discount = safePrice(getDiscount());
-  const activeCoupons = appliedCoupons.length
-    ? appliedCoupons
-    : appliedCoupon
-      ? [appliedCoupon]
-      : [];
+  const activeCoupons = getEligibleCoupons();
 
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && closeCart()}>
