@@ -1,8 +1,8 @@
-import { SearchableSelect, type SearchableOption } from './SearchableSelect';
+import type { PhoneCoverBrand, PhoneCoverModel } from '@/lib/phoneCoverCatalog';
 
 interface DeviceSelectorProps {
-  brands: SearchableOption[];
-  models: SearchableOption[];
+  brands: PhoneCoverBrand[];
+  models: PhoneCoverModel[];
   selectedBrand: string;
   selectedModel: string;
   onBrandChange: (value: string) => void;
@@ -29,41 +29,37 @@ export function DeviceSelector({
         </div>
       </div>
 
-      <div className="pc-fields">
-        <div className="pc-field">
-          <label htmlFor="pc-brand" className="pc-field-label">Brand</label>
-          <SearchableSelect
-            options={brands}
+      <div className="grid gap-4 text-sm font-medium sm:grid-cols-2">
+        <label className="min-w-0 space-y-2">
+          <span>Brand</span>
+          <select
+            id="pc-brand"
+            className="pc-select"
             value={selectedBrand}
-            onChange={onBrandChange}
-            placeholder={brands.length === 0 ? 'Loading brands…' : 'Select brand'}
-            ariaLabel="Select phone brand"
-            emptyText="No brands available."
-            searchPlaceholder="Search brands"
-          />
-        </div>
+            onChange={(event) => onBrandChange(event.target.value)}
+          >
+            <option value="">{brands.length ? 'Select brand' : 'Loading brands…'}</option>
+            {brands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
+          </select>
+        </label>
 
-        <div className="pc-field">
-          <label htmlFor="pc-model" className="pc-field-label">Model</label>
-          <SearchableSelect
-            options={models}
+        <label className="min-w-0 space-y-2">
+          <span>Model</span>
+          <select
+            id="pc-model"
+            className="pc-select"
             value={selectedModel}
-            onChange={onModelChange}
-            disabled={!selectedBrand}
-            placeholder={
-              !selectedBrand
-                ? 'Select brand first'
-                : loadingModels
-                  ? 'Loading models…'
-                  : models.length === 0
-                    ? 'No compatible models'
-                    : 'Select model'
-            }
-            ariaLabel="Select phone model"
-            emptyText="No compatible models for this brand."
-            searchPlaceholder="Search models"
-          />
-        </div>
+            disabled={!selectedBrand || loadingModels || models.length === 0}
+            onChange={(event) => onModelChange(event.target.value)}
+          >
+            <option value="">
+              {!selectedBrand ? 'Select brand first'
+                : loadingModels ? 'Loading models…'
+                : models.length ? 'Select model' : 'No compatible models'}
+            </option>
+            {models.map((model) => <option key={model.id} value={model.id}>{model.name}</option>)}
+          </select>
+        </label>
       </div>
     </section>
   );

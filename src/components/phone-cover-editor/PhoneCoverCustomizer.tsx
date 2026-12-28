@@ -316,9 +316,6 @@ export function PhoneCoverCustomizer({
     selectedCoverData?.name || product?.cover_type_name,
   ].filter(Boolean).join(' · ');
 
-  const brandOptions = brands.map((b) => ({ value: b.id, label: b.name }));
-  const modelOptions = models.map((m) => ({ value: m.id, label: m.name }));
-
   return (
     <div className="pc-config">
       <div className="pc-shell">
@@ -345,8 +342,8 @@ export function PhoneCoverCustomizer({
             />
 
             <DeviceSelector
-              brands={brandOptions}
-              models={modelOptions}
+              brands={brands}
+              models={models}
               selectedBrand={selectedBrand}
               selectedModel={selectedModel}
               onBrandChange={(value) => {
