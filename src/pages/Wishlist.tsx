@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
-import { Heart, ShoppingBag, Trash2, ArrowRight } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Heart, ShoppingBag, Trash2, ArrowRight, Zap } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
 import { CartDrawer } from '@/components/cart/CartDrawer';
@@ -13,6 +13,7 @@ const Wishlist = () => {
   const { items, removeItem } = useWishlistStore();
   const addToCart = useCartStore((state) => state.addItem);
   const openCart = useCartStore((state) => state.openCart);
+  const navigate = useNavigate();
 
   const handleAddToCart = (item: typeof items[0]) => {
     addToCart({
@@ -24,6 +25,18 @@ const Wishlist = () => {
     });
     removeItem(item.id);
     openCart();
+  };
+
+  const handleOrderNow = (item: typeof items[0]) => {
+    addToCart({
+      productId: item.id,
+      name: item.name,
+      price: item.price,
+      quantity: 1,
+      image: item.image,
+    });
+    removeItem(item.id);
+    navigate('/checkout');
   };
 
   const handleAddAllToCart = () => {
@@ -133,10 +146,18 @@ const Wishlist = () => {
                       <div className="mt-4 flex flex-col gap-2 min-[440px]:flex-row">
                         <Button
                           onClick={() => handleAddToCart(item)}
-                          className="min-h-11 min-w-0 flex-1 bg-accent px-2 text-xs text-accent-foreground hover:bg-accent/90 min-[440px]:text-sm"
+                          variant="outline"
+                          className="min-h-11 min-w-0 flex-1 px-2 text-xs min-[440px]:text-sm"
                         >
                           <ShoppingBag className="mr-1 h-4 w-4 shrink-0" />
                           <span className="truncate">Add to Cart</span>
+                        </Button>
+                        <Button
+                          onClick={() => handleOrderNow(item)}
+                          className="min-h-11 min-w-0 flex-1 bg-accent px-2 text-xs text-accent-foreground hover:bg-accent/90 min-[440px]:text-sm"
+                        >
+                          <Zap className="mr-1 h-4 w-4 shrink-0" />
+                          <span className="truncate">Order Now</span>
                         </Button>
                         <Button
                           variant="outline"

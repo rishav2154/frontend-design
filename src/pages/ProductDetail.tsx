@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  ArrowLeft, ChevronLeft, ChevronRight, Heart, ShoppingBag, Plus, Minus, Upload, Type
+  ArrowLeft, ChevronLeft, ChevronRight, Heart, ShoppingBag, Plus, Minus, Upload, Type, Zap
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
@@ -32,6 +32,7 @@ const ProductDetail = () => {
 
   const addItem = useCartStore((s) => s.addItem);
   const openCart = useCartStore((s) => s.openCart);
+  const navigate = useNavigate();
   const { isInWishlist, toggleItem } = useWishlistStore();
 
   // All state properly defined
@@ -148,9 +149,7 @@ const ProductDetail = () => {
   const comboSoldOut = isLinkedCombo && product.stock <= 0;
   const selectedQuantity = isLinkedCombo ? Math.min(quantity, Math.max(1, product.stock)) : quantity;
 
-  const handleAddToCart = () => {
-    if (comboSoldOut) return;
-
+  const addCurrentToCart = () => {
     addItem({
       productId: product.id,
       name: product.name,
@@ -163,8 +162,21 @@ const ProductDetail = () => {
         imageUrl: uploadedImage || undefined,
       },
     });
+  };
+
+  const handleAddToCart = () => {
+    if (comboSoldOut) return;
+
+    addCurrentToCart();
     openCart();
     toast({ title: `Added ${selectedQuantity} item(s) to cart` });
+  };
+
+  const handleOrderNow = () => {
+    if (comboSoldOut) return;
+
+    addCurrentToCart();
+    navigate('/checkout');
   };
 
   const relatedProducts = relatedCatalog
@@ -416,17 +428,30 @@ const ProductDetail = () => {
                 </div>
               </div>
 
-              {/* Add to Cart */}
-              <motion.button
-                onClick={handleAddToCart}
-                disabled={uploading || comboSoldOut}
-                className="w-full bg-primary hover:bg-primary/90 text-primary-foreground text-lg font-bold py-4 px-8 rounded-2xl flex items-center justify-center gap-3 shadow-xl hover:shadow-2xl transition-all border-0 disabled:opacity-50"
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-              >
-                <ShoppingBag className="w-6 h-6" />
-                {comboSoldOut ? 'Out of stock' : `Add ${selectedQuantity > 1 ? `${selectedQuantity}x ` : ''}to Cart`}
-              </motion.button>
+              {/* Add to Cart & Order Now */}
+              <div className="grid gap-3 min-[360px]:grid-cols-2">
+                <motion.button
+                  onClick={handleAddToCart}
+                  disabled={uploading || comboSoldOut}
+                  className="w-full bg-primary hover:bg-primary/90 text-primary-foreground text-lg font-bold py-4 px-8 rounded-2xl flex items-center justify-center gap-3 shadow-xl hover:shadow-2xl transition-all border-0 disabled:opacity-50"
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                >
+                  <ShoppingBag className="w-6 h-6" />
+                  {comboSoldOut ? 'Out of stock' : `Add ${selectedQuantity > 1 ? `${selectedQuantity}x ` : ''}to Cart`}
+                </motion.button>
+
+                <motion.button
+                  onClick={handleOrderNow}
+                  disabled={uploading || comboSoldOut}
+                  className="w-full bg-accent hover:bg-accent/90 text-accent-foreground text-lg font-bold py-4 px-8 rounded-2xl flex items-center justify-center gap-3 shadow-xl hover:shadow-2xl transition-all border-0 disabled:opacity-50"
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                >
+                  <Zap className="w-6 h-6" />
+                  {comboSoldOut ? 'Out of stock' : 'Order Now'}
+                </motion.button>
+              </div>
             </div>
           </div>
 

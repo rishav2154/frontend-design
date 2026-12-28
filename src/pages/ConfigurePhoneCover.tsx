@@ -8,7 +8,6 @@ import { CartDrawer } from '@/components/cart/CartDrawer';
 import { PhoneCoverCustomizer } from '@/components/phone-cover-editor/PhoneCoverCustomizer';
 import { Button } from '@/components/ui/button';
 import { usePhoneCoverCatalog } from '@/hooks/usePhoneCoverCatalog';
-import productPhoneFallback from '@/assets/product-phone.webp';
 
 const ConfigurePhoneCover = () => {
   const [searchParams] = useSearchParams();
@@ -28,7 +27,6 @@ const ConfigurePhoneCover = () => {
   const initialBrandId = selectedBrandId || selectedModel?.brand_id || '';
 
   const backParams = new URLSearchParams();
-  if (productId) backParams.set('product', productId);
   if (selectedTypeId) backParams.set('type', selectedTypeId);
   if (selectedBrandId) backParams.set('brand', selectedBrandId);
   if (effectiveModelId) backParams.set('model', effectiveModelId);
@@ -43,8 +41,8 @@ const ConfigurePhoneCover = () => {
       <Navbar />
       <CartDrawer />
 
-      <main id="main-content" className="pb-16 pt-20 sm:pt-24">
-        <div className="container mx-auto max-w-7xl px-3 sm:px-4 lg:px-8">
+      <main id="main-content" className="px-3 pb-16 pt-20 sm:px-4 sm:pt-24 lg:px-8">
+        <div className="mx-auto max-w-6xl">
           <Link
             to={backHref}
             className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
@@ -84,51 +82,28 @@ const ConfigurePhoneCover = () => {
               <motion.header
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="grid gap-5 py-6 lg:grid-cols-[1fr_auto] lg:items-end lg:py-9"
+                className="grid gap-4 pb-5 pt-2 sm:grid-cols-[1fr_auto] sm:items-center sm:pb-7 sm:pt-4"
               >
-                <div className="max-w-3xl">
+                <div>
                   <p className="text-xs font-bold uppercase tracking-[0.2em] text-accent">Step 2 · Configure</p>
-                  <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Confirm your device</h1>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground sm:text-base">
-                    Your selected cover is ready. Choose the exact phone model and finish any available personalization.
-                  </p>
+                  <h1 className="mt-1 text-3xl font-bold tracking-tight md:text-4xl">Confirm your device</h1>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 rounded-2xl border bg-card/60 p-2 text-center text-xs sm:min-w-[360px]">
-                  <div className="rounded-xl px-2 py-3 text-accent">
-                    <span className="mx-auto mb-1 grid h-6 w-6 place-items-center rounded-full bg-accent text-accent-foreground"><Check className="h-3.5 w-3.5" /></span>
+                <ol className="relative isolate grid grid-cols-3 text-center text-xs sm:w-[320px] lg:w-96">
+                  <li className="text-muted-foreground after:absolute after:left-[16.67%] after:right-1/2 after:top-3.5 after:-z-10 after:h-0.5 after:bg-gold">
+                    <span className="mx-auto mb-1.5 grid h-7 w-7 place-items-center rounded-full bg-foreground text-background"><Check className="h-4 w-4" aria-hidden="true" /></span>
                     Cover chosen
-                  </div>
-                  <div className="rounded-xl bg-accent/10 px-2 py-3 font-semibold text-accent">
-                    <span className="mx-auto mb-1 grid h-6 w-6 place-items-center rounded-full bg-accent text-accent-foreground">2</span>
+                  </li>
+                  <li aria-current="step" className="font-semibold after:absolute after:left-1/2 after:right-[16.67%] after:top-3.5 after:-z-10 after:h-0.5 after:bg-border/60">
+                    <span className="mx-auto mb-1.5 grid h-7 w-7 place-items-center rounded-full bg-gold font-bold text-[hsl(var(--palette-ink))]">2</span>
                     Select device
-                  </div>
-                  <div className="rounded-xl px-2 py-3 text-muted-foreground">
-                    <span className="mx-auto mb-1 grid h-6 w-6 place-items-center rounded-full bg-muted">3</span>
+                  </li>
+                  <li className="text-muted-foreground">
+                    <span className="mx-auto mb-1.5 grid h-7 w-7 place-items-center rounded-full border bg-background">3</span>
                     Add to cart
-                  </div>
-                </div>
+                  </li>
+                </ol>
               </motion.header>
-
-              <div className="mb-7 flex items-center gap-3 rounded-2xl border border-accent/25 bg-accent/5 p-4">
-                <img
-                  src={product.preview_image_url || product.images[0] || productPhoneFallback}
-                  alt=""
-                  onError={(event) => {
-                    event.currentTarget.onerror = null;
-                    event.currentTarget.src = productPhoneFallback;
-                  }}
-                  className="h-16 w-16 shrink-0 rounded-xl object-cover"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-accent">Selected cover</p>
-                  <p className="truncate font-semibold">{product.name}</p>
-                  <p className="text-sm text-muted-foreground">{product.cover_type_name || 'Phone cover'} · ₹{product.price.toFixed(2)}</p>
-                </div>
-                <Button asChild variant="outline" className="hidden sm:inline-flex">
-                  <Link to={backHref}>Change</Link>
-                </Button>
-              </div>
 
               <PhoneCoverCustomizer
                 product={product}

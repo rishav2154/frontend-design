@@ -4,8 +4,9 @@ import {
   Upload, Type, Palette, RotateCcw, ShoppingBag, 
   Coffee, Frame, Smartphone, Gift,
   Sparkles, Check, X, Move, ZoomIn, RotateCw,
-  Minus, Plus, ChevronLeft, ChevronRight, ChevronUp, ChevronDown
+  Minus, Plus, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Zap
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
 import { CartDrawer } from '@/components/cart/CartDrawer';
@@ -94,6 +95,7 @@ const Customize = () => {
   
   const addItem = useCartStore((state) => state.addItem);
   const openCart = useCartStore((state) => state.openCart);
+  const navigate = useNavigate();
 
   const currentProduct = productTypes.find(p => p.id === selectedProduct)!;
 
@@ -109,7 +111,7 @@ const Customize = () => {
     }
   };
 
-  const handleAddToCart = () => {
+  const addCustomizedProduct = () => {
     addItem({
       productId: `custom-${selectedProduct}-${Date.now()}`,
       name: `Custom ${currentProduct.name}`,
@@ -122,11 +124,24 @@ const Customize = () => {
         color: selectedColor,
       },
     });
+  };
+
+  const handleAddToCart = () => {
+    addCustomizedProduct();
     setShowSuccess(true);
     setTimeout(() => {
       setShowSuccess(false);
       openCart();
     }, 1500);
+  };
+
+  const handleOrderNow = () => {
+    addCustomizedProduct();
+    setShowSuccess(true);
+    setTimeout(() => {
+      setShowSuccess(false);
+      navigate('/checkout');
+    }, 900);
   };
 
   const resetCustomization = () => {
@@ -678,39 +693,52 @@ const Customize = () => {
                   </motion.button>
                 </div>
                 
-                <motion.button
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={handleAddToCart}
-                  disabled={showSuccess}
-                  className="w-full btn-luxury flex items-center justify-center gap-3 py-4 disabled:opacity-70"
-                >
-                  <AnimatePresence mode="wait">
-                    {showSuccess ? (
-                      <motion.div
-                        key="success"
-                        initial={{ scale: 0 }}
-                        animate={{ scale: 1 }}
-                        exit={{ scale: 0 }}
-                        className="flex items-center gap-2"
-                      >
-                        <Check className="w-5 h-5" />
-                        Added to Cart!
-                      </motion.div>
-                    ) : (
-                      <motion.div
-                        key="add"
-                        initial={{ scale: 0 }}
-                        animate={{ scale: 1 }}
-                        exit={{ scale: 0 }}
-                        className="flex items-center gap-2"
-                      >
-                        <ShoppingBag className="w-5 h-5" />
-                        Add to Cart
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </motion.button>
+                <div className="grid gap-3">
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={handleAddToCart}
+                    disabled={showSuccess}
+                    className="w-full btn-luxury flex items-center justify-center gap-3 py-4 disabled:opacity-70"
+                  >
+                    <AnimatePresence mode="wait">
+                      {showSuccess ? (
+                        <motion.div
+                          key="success"
+                          initial={{ scale: 0 }}
+                          animate={{ scale: 1 }}
+                          exit={{ scale: 0 }}
+                          className="flex items-center gap-2"
+                        >
+                          <Check className="w-5 h-5" />
+                          Added to Cart!
+                        </motion.div>
+                      ) : (
+                        <motion.div
+                          key="add"
+                          initial={{ scale: 0 }}
+                          animate={{ scale: 1 }}
+                          exit={{ scale: 0 }}
+                          className="flex items-center gap-2"
+                        >
+                          <ShoppingBag className="w-5 h-5" />
+                          Add to Cart
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </motion.button>
+
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={handleOrderNow}
+                    disabled={showSuccess}
+                    className="w-full flex items-center justify-center gap-3 rounded-2xl bg-accent py-4 font-semibold text-accent-foreground shadow-lg transition-colors hover:bg-accent/90 disabled:opacity-70"
+                  >
+                    <Zap className="w-5 h-5" />
+                    Order Now
+                  </motion.button>
+                </div>
               </div>
             </motion.div>
           </div>

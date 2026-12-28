@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { AdminLayout } from '@/components/admin/AdminLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -20,8 +21,9 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
+import { PHONE_COVER_CATALOG_QUERY_KEY } from '@/hooks/usePhoneCoverCatalog';
 import { ExternalLink, Layers, Loader2, Package, Pencil, Plus, Search, Settings2, Trash2 } from 'lucide-react';
-import { apiFetch, endpoints } from '@/lib/api';
+import { apiFetch, apiUpload, endpoints } from '@/lib/api';
 import { normalizeCatalogImageUrl } from '@/lib/media';
 import {
   getMatchingPhoneModels,
@@ -73,8 +75,12 @@ const DEFAULT_SETTINGS: PhoneCoverPageSettings = {
   is_enabled: true,
 };
 
+const coverImageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
+const maxCoverImageBytes = 10 * 1024 * 1024;
+
 const AdminPhoneCovers = () => {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -112,8 +118,15 @@ const AdminPhoneCovers = () => {
   const [coverDescription, setCoverDescription] = useState('');
   const [coverPrice, setCoverPrice] = useState('');
   const [coverImageUrl, setCoverImageUrl] = useState('');
+  const [coverPhoto, setCoverPhoto] = useState<{ file: File; previewUrl: string } | null>(null);
+  const coverImageInput = useRef<HTMLInputElement>(null);
+  const coverImagePreview = coverPhoto?.previewUrl ?? normalizeCatalogImageUrl(coverImageUrl);
   const [coverActive, setCoverActive] = useState(true);
   const [coverSortOrder, setCoverSortOrder] = useState('0');
+
+  useEffect(() => {
+    if (coverPhoto) return () => URL.revokeObjectURL(coverPhoto.previewUrl);
+  }, [coverPhoto]);
 
   /* ---- Model ↔ cover type mapping ---- */
   const [mappingDialog, setMappingDialog] = useState(false);
@@ -345,15 +358,47 @@ const AdminPhoneCovers = () => {
     setCoverDialog(true);
   };
 
+  const clearCoverPhoto = () => {
+    setCoverPhoto(null);
+    if (coverImageInput.current) coverImageInput.current.value = '';
+  };
+
+  const handleCoverImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    if (!file) return;
+    if (!file.size || file.size > maxCoverImageBytes || (file.type && !coverImageTypes.includes(file.type))) {
+      clearCoverPhoto();
+      toast({
+        title: 'Choose a valid cover image',
+        description: 'Use a JPG, PNG, WebP, GIF or AVIF image up to 10 MB.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    setCoverPhoto({ file, previewUrl: URL.createObjectURL(file) });
+  };
+
   const submitCover = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     setSaving(true);
     try {
+      let imageUrl = coverImageUrl;
+      if (coverPhoto) {
+        const upload = new FormData();
+        upload.append('image', coverPhoto.file);
+        const { imageUrl: uploadedUrl } = await apiUpload<{ imageUrl: string }>(endpoints.admin.catalogPhotoUpload, upload);
+        if (typeof uploadedUrl !== 'string' || !uploadedUrl.trim()) throw new Error('The upload returned no image URL.');
+        imageUrl = normalizeCatalogImageUrl(uploadedUrl.trim());
+        setCoverImageUrl(imageUrl);
+        clearCoverPhoto();
+      }
+
       const payload = {
         name: coverName,
         description: coverDescription,
         price: Number(coverPrice),
-        image_url: coverImageUrl,
+        image_url: imageUrl || null,
         is_active: coverActive,
         sort_order: Number(coverSortOrder) || 0,
       };
@@ -372,9 +417,14 @@ const AdminPhoneCovers = () => {
         toast({ title: 'Cover type created' });
       }
       setCoverDialog(false);
+      void queryClient.invalidateQueries({ queryKey: PHONE_COVER_CATALOG_QUERY_KEY });
       await loadAll();
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } catch (err) {
+      toast({
+        title: 'Could not save cover type',
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'destructive',
+      });
     } finally {
       setSaving(false);
     }
@@ -1208,7 +1258,11 @@ const AdminPhoneCovers = () => {
       </Dialog>
 
       {/* ---------- Cover type dialog ---------- */}
-      <Dialog open={coverDialog} onOpenChange={setCoverDialog}>
+      <Dialog open={coverDialog} onOpenChange={(open) => {
+        if (saving) return;
+        if (!open) clearCoverPhoto();
+        setCoverDialog(open);
+      }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{editingCover ? 'Edit Cover Type' : 'Add Cover Type'}</DialogTitle>
@@ -1247,9 +1301,34 @@ const AdminPhoneCovers = () => {
                 required
               />
             </div>
-            <div>
-              <Label htmlFor="cover-image">Cover type image URL</Label>
-              <Input id="cover-image" value={coverImageUrl} onChange={(event) => setCoverImageUrl(event.target.value)} placeholder="https://..." />
+            <div className="space-y-2">
+              <Label htmlFor="cover-image">Cover type image</Label>
+              <Input
+                id="cover-image"
+                ref={coverImageInput}
+                type="file"
+                accept={coverImageTypes.join(',')}
+                aria-describedby="cover-image-help"
+                onChange={handleCoverImageChange}
+                disabled={saving}
+              />
+              <p id="cover-image-help" className="text-xs text-muted-foreground">
+                JPG, PNG, WebP, GIF or AVIF up to 10 MB. Uploads when you save.
+              </p>
+              {coverImagePreview && (
+                <div className="flex flex-wrap items-center gap-3">
+                  <img src={coverImagePreview} alt="Cover type preview" className="h-20 w-28 rounded-lg border bg-muted/40 object-contain" />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={saving}
+                    onClick={() => coverPhoto ? clearCoverPhoto() : setCoverImageUrl('')}
+                  >
+                    {coverPhoto && coverImageUrl ? 'Undo replacement' : 'Remove image'}
+                  </Button>
+                </div>
+              )}
             </div>
             <div className="grid grid-cols-[1fr_auto] items-end gap-4">
               <div>

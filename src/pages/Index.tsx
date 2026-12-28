@@ -3,12 +3,9 @@ import { Footer } from '@/components/layout/Footer';
 import { CartDrawer } from '@/components/cart/CartDrawer';
 import { HeroSection } from '@/components/home/HeroSection';
 import { ShopByCategory } from '@/components/home/ShopByCategory';
-import { MarqueeBanner } from '@/components/home/MarqueeBanner';
+import { CoverTypesSection } from '@/components/home/CoverTypesSection';
 import { FeaturedProducts } from '@/components/home/FeaturedProducts';
-import { FeaturesSection } from '@/components/home/FeaturesSection';
 import { GiftCollections } from '@/components/home/GiftCollections';
-import { TestimonialsSection } from '@/components/home/TestimonialsSection';
-import { CTASection } from '@/components/home/CTASection';
 import { WhatsAppHelpFab } from '@/components/home/WhatsAppHelpFab';
 import { useProducts } from '@/hooks/useProducts';
 
@@ -34,23 +31,20 @@ const Index = () => {
       <main id="main-content" tabIndex={-1}>
         <HeroSection />
         <div className="home-content">
-          <MarqueeBanner />
           <ShopByCategory />
+          <CoverTypesSection />
           <FeaturedProducts
             products={phoneProducts}
             isLoading={isLoading}
             isError={isError}
             onRetry={() => void refetch()}
           />
-          <FeaturesSection />
           <GiftCollections
             products={giftProducts}
             isLoading={isLoading}
             isError={isError}
             onRetry={() => void refetch()}
           />
-          <TestimonialsSection />
-          <CTASection />
         </div>
       </main>
       <Footer />

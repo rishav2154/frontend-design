@@ -2,8 +2,6 @@ import { useMemo } from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
-  ArrowRight,
-  Check,
   Search,
   SlidersHorizontal,
   Sparkles,
@@ -31,7 +29,6 @@ const CustomizePhoneCover = () => {
   const selectedBrandId = searchParams.get('brand') || '';
   const selectedModelId = searchParams.get('model') || '';
   const selectedTypeId = searchParams.get('type') || '';
-  const selectedProductId = searchParams.get('product') || '';
   const search = searchParams.get('search') || '';
 
   const updateParams = (updates: Record<string, string | null>) => {
@@ -92,28 +89,18 @@ const CustomizePhoneCover = () => {
     });
   }, [brandModelIds, catalog, matchingSearchModelIds, search, selectedBrandId, selectedModelId, selectedTypeId]);
 
-  const selectedProduct =
-    filteredProducts.find((product) => product.id === selectedProductId) || null;
   const settings = catalog?.settings;
 
   const selectProduct = (product: PhoneCoverCatalogProduct) => {
-    updateParams({
-      product: product.id,
-      type: product.cover_type_id || selectedTypeId || null,
-    });
-  };
-
-  const continueToStudio = () => {
-    if (!selectedProduct) return;
     const inferredModelId = selectedModelId || (
-      selectedProduct.supported_model_ids.length === 1
-        ? selectedProduct.supported_model_ids[0]
+      product.supported_model_ids.length === 1
+        ? product.supported_model_ids[0]
         : ''
     );
     const inferredModel = catalog?.models.find((model) => model.id === inferredModelId);
     const inferredBrandId = selectedBrandId || inferredModel?.brand_id || '';
-    const next = new URLSearchParams({ product: selectedProduct.id });
-    const coverTypeId = selectedProduct.cover_type_id || selectedTypeId;
+    const next = new URLSearchParams({ product: product.id });
+    const coverTypeId = product.cover_type_id || selectedTypeId;
     if (coverTypeId) next.set('type', coverTypeId);
     if (inferredBrandId) next.set('brand', inferredBrandId);
     if (inferredModelId) next.set('model', inferredModelId);
@@ -248,14 +235,13 @@ const CustomizePhoneCover = () => {
               {filteredProducts.length ? (
                 <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {filteredProducts.map((product) => {
-                    const active = selectedProduct?.id === product.id;
                     const image = product.preview_image_url || product.images[0] || productPhoneFallback;
                     return (
                       <button
                         type="button"
                         key={product.id}
                         onClick={() => selectProduct(product)}
-                        className={`group overflow-hidden rounded-2xl border bg-background text-left transition duration-200 hover:-translate-y-0.5 hover:border-accent/70 hover:shadow-lg ${active ? 'border-accent ring-2 ring-accent/15' : 'border-border'}`}
+                        className="group overflow-hidden rounded-2xl border border-border bg-background text-left transition duration-200 hover:-translate-y-0.5 hover:border-accent/70 hover:shadow-lg"
                       >
                         <div className="relative aspect-[4/3] overflow-hidden bg-muted">
                           <img
@@ -271,11 +257,7 @@ const CustomizePhoneCover = () => {
                             <span className="rounded-full bg-background/90 px-2.5 py-1 text-[11px] font-semibold backdrop-blur">
                               {product.cover_type_name || 'Phone cover'}
                             </span>
-                            {active ? (
-                              <span className="grid h-8 w-8 place-items-center rounded-full bg-accent text-accent-foreground shadow">
-                                <Check className="h-4 w-4" />
-                              </span>
-                            ) : product.is_featured ? (
+                            {product.is_featured ? (
                               <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-accent-foreground">Featured</span>
                             ) : null}
                           </div>
@@ -287,8 +269,8 @@ const CustomizePhoneCover = () => {
                           </p>
                           <div className="mt-4 flex items-center justify-between gap-3">
                             <span className="text-xl font-bold">₹{product.price.toFixed(2)}</span>
-                            <span className={`text-xs font-semibold ${active ? 'text-accent' : 'text-muted-foreground'}`}>
-                              {active ? 'Selected' : 'Select cover'}
+                            <span className="text-xs font-semibold text-muted-foreground">
+                              Select cover
                             </span>
                           </div>
                         </div>
@@ -299,30 +281,6 @@ const CustomizePhoneCover = () => {
               ) : (
                 <div className="mt-6 rounded-2xl border border-dashed p-10 text-center text-muted-foreground">
                   No covers match these filters. Try another brand or model.
-                </div>
-              )}
-
-              {selectedProduct && (
-                <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-accent/25 bg-accent/5 p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <img
-                      src={selectedProduct.preview_image_url || selectedProduct.images[0] || productPhoneFallback}
-                      alt=""
-                      onError={(event) => {
-                        event.currentTarget.onerror = null;
-                        event.currentTarget.src = productPhoneFallback;
-                      }}
-                      className="h-14 w-14 shrink-0 rounded-xl object-cover"
-                    />
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold uppercase tracking-wider text-accent">Selected cover</p>
-                      <p className="truncate font-semibold">{selectedProduct.name}</p>
-                    </div>
-                  </div>
-                  <Button onClick={continueToStudio} className="min-h-11 sm:min-w-52">
-                    Choose device
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </Button>
                 </div>
               )}
             </section>

@@ -1,7 +1,7 @@
 import { forwardRef, memo, useRef, useState, type MouseEvent } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Heart, ShoppingBag, Sparkles, WandSparkles } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
+import { Heart, ShoppingBag, Sparkles, WandSparkles, Zap } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useWishlistStore } from '@/store/wishlistStore';
 import { useCartStore } from '@/store/cartStore';
 import type { Product } from '@/hooks/useProducts';
@@ -26,6 +26,7 @@ interface ImageAttempt {
 export const ProductCard = memo(forwardRef<HTMLDivElement, ProductCardProps>(
   ({ product, index = 0 }, ref) => {
     const location = useLocation();
+    const navigate = useNavigate();
     const reduceMotion = useReducedMotion();
     const inWishlist = useWishlistStore((state) => state.isInWishlist(product.id));
     const toggleItem = useWishlistStore((state) => state.toggleItem);
@@ -51,11 +52,6 @@ export const ProductCard = memo(forwardRef<HTMLDivElement, ProductCardProps>(
     const productHref = isPhoneCase
       ? `/customize-phone-cover?product=${encodeURIComponent(product.id)}`
       : `/product/${product.id}`;
-    const actionLabel = isPhoneCase
-      ? 'Choose model & customise'
-      : requiresPersonalization
-        ? 'View & personalise'
-        : 'Add to Cart';
     const attempt = failedAttempt?.images === product.images && failedAttempt.variants === product.imageVariants
       ? failedAttempt
       : undefined;
@@ -76,26 +72,17 @@ export const ProductCard = memo(forwardRef<HTMLDivElement, ProductCardProps>(
 
     const getLoadedImage = () => imageRef.current?.naturalWidth ? imageRef.current.currentSrc || image : image;
 
-    const handleAddToCart = (event: MouseEvent<HTMLButtonElement>) => {
-      event.stopPropagation();
-
-      if (isOutOfStock) {
-        toast.error('This product is currently out of stock');
-        return;
-      }
-
-      if (requiresPersonalization) return;
-
+    const addSimpleProduct = () => {
       if (!product?.id || !product?.name) {
         toast.error('Product not loaded properly');
-        return;
+        return null;
       }
 
       const price = Number(product.price);
 
       if (Number.isNaN(price) || price <= 0) {
         toast.error('Invalid product price');
-        return;
+        return null;
       }
 
       addItem({
@@ -106,8 +93,39 @@ export const ProductCard = memo(forwardRef<HTMLDivElement, ProductCardProps>(
         image: getLoadedImage(),
       });
 
+      return price;
+    };
+
+    const handleAddToCart = (event: MouseEvent<HTMLButtonElement>) => {
+      event.stopPropagation();
+
+      if (isOutOfStock) {
+        toast.error('This product is currently out of stock');
+        return;
+      }
+
+      if (requiresPersonalization) return;
+
+      if (addSimpleProduct() === null) return;
+
       toast.success('Added to cart');
       openCart();
+    };
+
+    const handleOrderNow = (event: MouseEvent<HTMLButtonElement>) => {
+      event.stopPropagation();
+
+      if (isOutOfStock) {
+        toast.error('This product is currently out of stock');
+        return;
+      }
+
+      if (requiresPersonalization || isPhoneCase) return;
+
+      if (addSimpleProduct() === null) return;
+
+      toast.success('Added to cart');
+      navigate('/checkout');
     };
 
     const handleToggleWishlist = (event: MouseEvent<HTMLButtonElement>) => {
@@ -223,22 +241,42 @@ export const ProductCard = memo(forwardRef<HTMLDivElement, ProductCardProps>(
               )}
             </div>
           </div>
-          {requiresPersonalization ? (
-            <Link to={productHref} className={actionClass} aria-label={`${actionLabel} for ${product.name}`}>
-              <WandSparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {actionLabel}
+          {isPhoneCase || requiresPersonalization ? (
+            <Link
+              to={productHref}
+              className={`${actionClass} !bg-accent !text-accent-foreground !border-accent`}
+              aria-label={`Order ${product.name} now`}
+            >
+              {isPhoneCase ? (
+                <Zap className="h-4 w-4 shrink-0" aria-hidden="true" />
+              ) : (
+                <WandSparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+              )}
+              Order Now
             </Link>
           ) : (
-            <button
-              type="button"
-              onClick={handleAddToCart}
-              disabled={isOutOfStock}
-              className={`${actionClass} disabled:cursor-not-allowed disabled:opacity-80`}
-              aria-label={isOutOfStock ? `${product.name} is out of stock` : `Add ${product.name} to cart`}
-            >
-              <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {isOutOfStock ? 'Out of stock' : actionLabel}
-            </button>
+            <div className="grid grid-cols-2 gap-2 px-2.5 pb-2.5">
+              <button
+                type="button"
+                onClick={handleAddToCart}
+                disabled={isOutOfStock}
+                className={`${actionClass} disabled:cursor-not-allowed disabled:opacity-80`}
+                aria-label={isOutOfStock ? `${product.name} is out of stock` : `Add ${product.name} to cart`}
+              >
+                <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {isOutOfStock ? 'Out of stock' : 'Add to Cart'}
+              </button>
+              <button
+                type="button"
+                onClick={handleOrderNow}
+                disabled={isOutOfStock}
+                className={`${actionClass} !bg-accent !text-accent-foreground !border-accent disabled:cursor-not-allowed disabled:opacity-80`}
+                aria-label={`Order ${product.name} now`}
+              >
+                <Zap className="h-4 w-4 shrink-0" aria-hidden="true" />
+                Order Now
+              </button>
+            </div>
           )}
         </motion.article>
       </motion.div>
