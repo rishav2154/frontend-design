@@ -69,14 +69,12 @@
   aspect-ratio: 4 / 3;
   border-radius: 20px;
   overflow: hidden;
-  background: var(--pc-white);
   cursor: zoom-in;
 }
 .pc-gallery-main img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  background: var(--pc-white);
+  object-fit: cover;
   transition: opacity 0.2s ease;
 }
 .pc-gallery-zoom {
@@ -107,7 +105,7 @@
   height: 3rem;
   border-radius: 14px;
   overflow: hidden;
-  background: var(--pc-white);
+  background: transparent;
   border: 1.5px solid transparent;
   cursor: pointer;
   transition: border-color 0.15s ease, transform 0.15s ease;
