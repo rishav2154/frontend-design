@@ -250,7 +250,7 @@ const About = () => {
                 <a href="/shop" className="btn-luxury inline-flex min-h-11 w-full items-center justify-center px-5 py-3 sm:w-auto sm:px-8 sm:py-4">
                   Shop Now
                 </a>
-                <a href="/customize" className="btn-luxury-outline inline-flex min-h-11 w-full items-center justify-center px-5 py-3 sm:w-auto sm:px-8 sm:py-4">
+                <a href="/customize-phone-cover" className="btn-luxury-outline inline-flex min-h-11 w-full items-center justify-center px-5 py-3 sm:w-auto sm:px-8 sm:py-4">
                   Start Customizing
                 </a>
               </div>

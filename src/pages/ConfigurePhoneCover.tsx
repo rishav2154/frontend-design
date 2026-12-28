@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { ArrowLeft, Check, Smartphone } from 'lucide-react';
+import { Smartphone } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
 import { CartDrawer } from '@/components/cart/CartDrawer';
 import { PhoneCoverCustomizer } from '@/components/phone-cover-editor/PhoneCoverCustomizer';
+import { ConfigurationProgress } from '@/components/phone-cover-editor/ConfigurationProgress';
 import { Button } from '@/components/ui/button';
 import { usePhoneCoverCatalog } from '@/hooks/usePhoneCoverCatalog';
 
@@ -42,15 +42,7 @@ const ConfigurePhoneCover = () => {
       <CartDrawer />
 
       <main id="main-content" className="px-3 pb-16 pt-20 sm:px-4 sm:pt-24 lg:px-8">
-        <div className="mx-auto max-w-6xl">
-          <Link
-            to={backHref}
-            className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Change selected cover
-          </Link>
-
+        <div className="mx-auto" style={{ maxWidth: 1320 }}>
           {isLoading ? (
             <div className="mt-6 grid gap-6 lg:grid-cols-2">
               <div className="h-[460px] animate-pulse rounded-3xl bg-muted" />
@@ -79,32 +71,7 @@ const ConfigurePhoneCover = () => {
             </div>
           ) : (
             <>
-              <motion.header
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="grid gap-4 pb-5 pt-2 sm:grid-cols-[1fr_auto] sm:items-center sm:pb-7 sm:pt-4"
-              >
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-accent">Step 2 · Configure</p>
-                  <h1 className="mt-1 text-3xl font-bold tracking-tight md:text-4xl">Confirm your device</h1>
-                </div>
-
-                <ol className="relative isolate grid grid-cols-3 text-center text-xs sm:w-[320px] lg:w-96">
-                  <li className="text-muted-foreground after:absolute after:left-[16.67%] after:right-1/2 after:top-3.5 after:-z-10 after:h-0.5 after:bg-gold">
-                    <span className="mx-auto mb-1.5 grid h-7 w-7 place-items-center rounded-full bg-foreground text-background"><Check className="h-4 w-4" aria-hidden="true" /></span>
-                    Cover chosen
-                  </li>
-                  <li aria-current="step" className="font-semibold after:absolute after:left-1/2 after:right-[16.67%] after:top-3.5 after:-z-10 after:h-0.5 after:bg-border/60">
-                    <span className="mx-auto mb-1.5 grid h-7 w-7 place-items-center rounded-full bg-gold font-bold text-[hsl(var(--palette-ink))]">2</span>
-                    Select device
-                  </li>
-                  <li className="text-muted-foreground">
-                    <span className="mx-auto mb-1.5 grid h-7 w-7 place-items-center rounded-full border bg-background">3</span>
-                    Add to cart
-                  </li>
-                </ol>
-              </motion.header>
-
+              <ConfigurationProgress backHref={backHref} />
               <PhoneCoverCustomizer
                 product={product}
                 initialBrandId={initialBrandId}

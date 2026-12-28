@@ -30,7 +30,7 @@ const SearchDialog = lazy(() =>
 const navLinks = [
   { name: 'Home', path: '/' },
   { name: 'Shop', path: '/shop' },
-  { name: 'Customize', path: '/customize' },
+  { name: 'Customize', path: '/customize-phone-cover' },
   { name: 'About', path: '/about' },
   { name: 'Return Policy', path: '/returns' },
 ];
@@ -45,8 +45,8 @@ const isLinkActive = (pathname: string, path: string) => {
   if (path === '/shop') {
     return pathname === '/shop' || (pathname.startsWith('/product/') && pathname !== '/product/customize-phone-cover');
   }
-  if (path === '/customize') {
-    return pathname === '/customize' || pathname.startsWith('/customize-phone-cover') || pathname === '/product/customize-phone-cover';
+  if (path === '/customize-phone-cover') {
+    return pathname === '/customize' || pathname.startsWith(path) || pathname === '/product/customize-phone-cover';
   }
   return pathname === path;
 };

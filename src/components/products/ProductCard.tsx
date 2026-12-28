@@ -6,6 +6,7 @@ import { useWishlistStore } from '@/store/wishlistStore';
 import { useCartStore } from '@/store/cartStore';
 import type { Product } from '@/hooks/useProducts';
 import { getProductImageSrcSet, resolveMediaUrl } from '@/lib/media';
+import { getProductHref, isPhoneProduct } from '@/lib/productTaxonomy';
 import { toast } from 'sonner';
 import './product-card.css';
 
@@ -35,10 +36,7 @@ export const ProductCard = memo(forwardRef<HTMLDivElement, ProductCardProps>(
     const imageRef = useRef<HTMLImageElement>(null);
     const [failedAttempt, setFailedAttempt] = useState<ImageAttempt>();
     const isLanding = location.pathname === '/';
-    const isPhoneCase =
-      product.category === 'phone-cover' ||
-      product.id === 'customize-phone-cover' ||
-      (product.category === 'custom' && product.name.toLocaleLowerCase().includes('phone cover'));
+    const isPhoneCase = isPhoneProduct(product);
     const requiresPersonalization = product.isCustomizable;
     const isOutOfStock = product.stock <= 0;
     const hasSale =
@@ -49,9 +47,7 @@ export const ProductCard = memo(forwardRef<HTMLDivElement, ProductCardProps>(
       typeof product.rating === 'number' &&
       typeof product.reviewCount === 'number' &&
       product.reviewCount > 0;
-    const productHref = isPhoneCase
-      ? `/customize-phone-cover?product=${encodeURIComponent(product.id)}`
-      : `/product/${product.id}`;
+    const productHref = getProductHref(product, location.pathname === '/shop' ? location.search : '');
     const attempt = failedAttempt?.images === product.images && failedAttempt.variants === product.imageVariants
       ? failedAttempt
       : undefined;

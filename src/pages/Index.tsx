@@ -8,15 +8,7 @@ import { FeaturedProducts } from '@/components/home/FeaturedProducts';
 import { GiftCollections } from '@/components/home/GiftCollections';
 import { WhatsAppHelpFab } from '@/components/home/WhatsAppHelpFab';
 import { useProducts } from '@/hooks/useProducts';
-
-const isPhoneProduct = (product: { id: string; name: string; category: string }) => {
-  const searchableName = product.name.toLocaleLowerCase();
-  return (
-    product.category === 'phone-cover' ||
-    product.id === 'customize-phone-cover' ||
-    (product.category === 'custom' && searchableName.includes('phone cover'))
-  );
-};
+import { isPhoneProduct } from '@/lib/productTaxonomy';
 
 const Index = () => {
   const { data: products = [], isLoading, isError, refetch } = useProducts();

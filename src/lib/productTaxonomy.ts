@@ -123,6 +123,28 @@ export const normalizeProductCategory = (value: unknown): string => {
   return categoryByAlias.get(normalizedValue)?.id ?? normalizedValue;
 };
 
+type ProductTarget = { id: string; name: string; category: string };
+
+const isPhoneStudio = (product: ProductTarget) =>
+  product.id === "customize-phone-cover" ||
+  (product.category === "custom" && product.name.toLocaleLowerCase().includes("phone cover"));
+
+export const isPhoneProduct = (product: ProductTarget) =>
+  product.category === "phone-cover" || isPhoneStudio(product);
+
+export const getProductHref = (product: ProductTarget, shopSearch = "") => {
+  if (isPhoneStudio(product)) return "/customize-phone-cover";
+  if (product.category !== "phone-cover") return `/product/${encodeURIComponent(product.id)}`;
+
+  const params = new URLSearchParams({ product: product.id });
+  const filters = new URLSearchParams(shopSearch);
+  for (const key of ["brand", "model", "type"]) {
+    const value = filters.get(key);
+    if (value) params.set(key, value);
+  }
+  return `/customize-phone-cover/configure?${params}`;
+};
+
 const humanizeCategory = (id: string): string =>
   id
     .split("-")

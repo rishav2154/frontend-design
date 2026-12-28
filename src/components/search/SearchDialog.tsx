@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState, type SyntheticEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { AlertCircle, Search, X, ArrowRight, Sparkles, Smartphone } from 'lucide-react';
-import { useProducts } from '@/hooks/useProducts';
+import { useProducts, type Product } from '@/hooks/useProducts';
 import { usePhoneCoverCatalog } from '@/hooks/usePhoneCoverCatalog';
 import {
   getPopulatedProductCategories,
+  getProductHref,
   productCategoryMatchesSearch,
 } from '@/lib/productTaxonomy';
 import {
@@ -103,9 +104,9 @@ export const SearchDialog = ({ open, onOpenChange }: SearchDialogProps) => {
     };
   }, [query, products, populatedCategories, phoneCatalog]);
 
-  const handleProductClick = (productId: string) => {
+  const handleProductClick = (product: Product) => {
     onOpenChange(false);
-    navigate(`/product/${encodeURIComponent(productId)}`);
+    navigate(getProductHref(product));
   };
 
   const handleCategoryClick = (categoryId: string) => {
@@ -307,7 +308,7 @@ export const SearchDialog = ({ open, onOpenChange }: SearchDialogProps) => {
                       <button
                         type="button"
                         key={product.id}
-                        onClick={() => handleProductClick(product.id)}
+                        onClick={() => handleProductClick(product)}
                         className="w-full flex items-center gap-4 p-3 rounded-lg hover:bg-muted transition-colors text-left"
                       >
                         {/* Image */}

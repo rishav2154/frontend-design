@@ -7,7 +7,7 @@ import {
   Sparkles,
   Smartphone,
 } from 'lucide-react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
 import { CartDrawer } from '@/components/cart/CartDrawer';
@@ -88,6 +88,11 @@ const CustomizePhoneCover = () => {
       return matchesBrand && matchesModel && matchesType && matchesSearch;
     });
   }, [brandModelIds, catalog, matchingSearchModelIds, search, selectedBrandId, selectedModelId, selectedTypeId]);
+
+  const requestedProductId = searchParams.get('product');
+  if (requestedProductId && catalog?.products.some((product) => product.id === requestedProductId)) {
+    return <Navigate replace to={`/customize-phone-cover/configure?${searchParams}`} />;
+  }
 
   const settings = catalog?.settings;
 

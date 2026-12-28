@@ -8,6 +8,7 @@ import { useWishlistStore } from '@/store/wishlistStore';
 import { useCartStore } from '@/store/cartStore';
 import { Button } from '@/components/ui/button';
 import { normalizeCatalogImageUrl } from '@/lib/media';
+import { getProductHref } from '@/lib/productTaxonomy';
 
 const Wishlist = () => {
   const { items, removeItem } = useWishlistStore();
@@ -117,7 +118,7 @@ const Wishlist = () => {
                     className="glass-card-hover group min-w-0 overflow-hidden"
                   >
                     {/* Image */}
-                    <Link to={`/product/${item.id}`}>
+                    <Link to={getProductHref(item)}>
                       <div className="relative aspect-square overflow-hidden">
                         <img
                           src={normalizeCatalogImageUrl(item.image)}
@@ -130,7 +131,7 @@ const Wishlist = () => {
 
                     {/* Content */}
                     <div className="p-3 min-[420px]:p-4">
-                      <Link to={`/product/${item.id}`}>
+                      <Link to={getProductHref(item)}>
                         <h3 className="font-medium text-sm line-clamp-1 hover:text-accent transition-colors">
                           {item.name}
                         </h3>
